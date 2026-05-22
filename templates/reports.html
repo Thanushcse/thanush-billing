@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Sales Report{% endblock %}
+{% block page_title %}📊 Sales Report{% endblock %}
+{% block content %}
+<!-- FILTER -->
+<div class="form-card mb-3">
+    <form method="GET" class="row g-2 align-items-end">
+        <div class="col-md-3">
+            <label class="form-label" style="font-size:12px;font-weight:600;">Month</label>
+            <select name="month" class="form-select">
+                {% for m_val, m_name in months %}
+                <option value="{{ m_val }}" {% if sel_month == m_val %}selected{% endif %}>{{ m_name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label" style="font-size:12px;font-weight:600;">Year</label>
+            <select name="year" class="form-select">
+                {% for y in years %}
+                <option value="{{ y }}" {% if sel_year == y %}selected{% endif %}>{{ y }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <button type="submit" class="btn btn-primary w-100">View Report</button>
+        </div>
+    </form>
+</div>
+
+<!-- MONTHLY STATS -->
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-3">
+        <div class="stat-card">
+            <div style="font-size:20px;">📋</div>
+            <div class="stat-value">{{ month_invoices|length }}</div>
+            <div class="stat-label">Total Bills</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-card accent">
+            <div style="font-size:20px;">💰</div>
+            <div class="stat-value" style="color:#f0a500;">₹{{ "%.0f"|format(month_total) }}</div>
+            <div class="stat-label">Total Revenue</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-card success">
+            <div style="font-size:20px;">✅</div>
+            <div class="stat-value" style="color:#27ae60;">₹{{ "%.0f"|format(month_collected) }}</div>
+            <div class="stat-label">Collected</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-card danger">
+            <div style="font-size:20px;">⏳</div>
+            <div class="stat-value" style="color:#c0392b;">₹{{ "%.0f"|format(month_pending) }}</div>
+            <div class="stat-label">Pending</div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <!-- DAILY BREAKDOWN -->
+    <div class="col-md-6">
+        <div class="table-card">
+            <div class="p-3 border-bottom" style="font-weight:700;color:#1a3c5e;font-size:14px;">📅 Daily Breakdown</div>
+            <div class="table-responsive" style="max-height:350px;overflow-y:auto;">
+            <table class="table table-hover">
+                <thead><tr><th>Date</th><th>Bills</th><th>Total</th></tr></thead>
+                <tbody>
+                {% for d in daily %}
+                <tr>
+                    <td style="font-size:13px;">{{ d['date'] }}</td>
+                    <td><span class="badge bg-primary">{{ d['count'] }}</span></td>
+                    <td><b>₹{{ "%.2f"|format(d['total']) }}</b></td>
+                </tr>
+                {% else %}
+                <tr><td colspan="3" class="text-center text-muted py-4">No data</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOP CUSTOMERS -->
+    <div class="col-md-6">
+        <div class="table-card">
+            <div class="p-3 border-bottom" style="font-weight:700;color:#1a3c5e;font-size:14px;">🏆 Top Customers</div>
+            <div class="table-responsive" style="max-height:350px;overflow-y:auto;">
+            <table class="table table-hover">
+                <thead><tr><th>#</th><th>Customer</th><th>Bills</th><th>Total</th></tr></thead>
+                <tbody>
+                {% for c in top_customers %}
+                <tr>
+                    <td>{{ loop.index }}</td>
+                    <td><b style="font-size:13px;">{{ c['customer'] }}</b></td>
+                    <td><span class="badge bg-success">{{ c['bills'] }}</span></td>
+                    <td><b>₹{{ "%.2f"|format(c['total']) }}</b></td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- MONTHLY INVOICES LIST -->
+    <div class="col-12">
+        <div class="table-card">
+            <div class="p-3 border-bottom" style="font-weight:700;color:#1a3c5e;font-size:14px;">📋 All Bills This Month</div>
+            <div class="table-responsive">
+            <table class="table table-hover">
+                <thead><tr><th>Invoice No</th><th>Customer</th><th>Date</th><th>Type</th><th>Total</th><th>Paid</th><th>Balance</th></tr></thead>
+                <tbody>
+                {% for inv in month_invoices %}
+                <tr>
+                    <td style="font-size:12px;font-weight:600;">{{ inv['invoice_no'] }}</td>
+                    <td style="font-size:13px;">{{ inv['customer'] }}</td>
+                    <td style="font-size:12px;">{{ inv['date'] }}</td>
+                    <td><span class="badge {% if inv['bill_type']=='TMT Invoice' %}bg-danger{% elif inv['bill_type']=='Estimate' %}bg-warning text-dark{% else %}bg-primary{% endif %}" style="font-size:10px;">{{ inv['bill_type'] }}</span></td>
+                    <td><b>₹{{ inv['total'] }}</b></td>
+                    <td style="color:#27ae60;">₹{{ inv['paid'] or 0 }}</td>
+                    <td style="color:{% if inv['balance'] and inv['balance'] > 0 %}#c0392b{% else %}#27ae60{% endif %};">₹{{ inv['balance'] or 0 }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7" class="text-center text-muted py-4">No bills this month.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

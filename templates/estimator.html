@@ -1,0 +1,424 @@
+{% extends "base.html" %}
+{% block title %}Steel Estimator{% endblock %}
+{% block page_title %}⚙️ Steel Price Estimator{% endblock %}
+
+{% block extra_css %}
+<style>
+.est-card { background:white;border-radius:14px;padding:18px;margin-bottom:14px;box-shadow:0 2px 12px rgba(0,0,0,0.07);border-left:4px solid #b8360a; }
+.mm-btn { border-radius:8px;font-size:13px;font-weight:700;padding:8px 14px;border:2px solid #dde3ea;background:white;cursor:pointer;transition:all 0.2s;min-width:65px; }
+.mm-btn.active { background:#b8360a;color:white;border-color:#b8360a; }
+.brand-btn { border-radius:8px;font-size:13px;font-weight:600;padding:8px 16px;border:2px solid #dde3ea;background:white;cursor:pointer;transition:all 0.2s; }
+.brand-btn.active { background:#1a3c5e;color:white;border-color:#1a3c5e; }
+.mode-btn { border-radius:8px;font-size:13px;font-weight:700;padding:9px 20px;border:2px solid #dde3ea;background:white;cursor:pointer;transition:all 0.2s; }
+.mode-btn.active { background:#b8360a;color:white;border-color:#b8360a; }
+.result-box { background:linear-gradient(135deg,#1a3c5e,#2c5282);border-radius:12px;padding:16px;color:white; }
+.rate-inp { width:85px!important;border-radius:6px!important;text-align:center;font-weight:700;font-size:12px;border:1.5px solid #dde3ea!important;padding:4px 6px!important; }
+#est-preview { width:100%;height:700px;border:none;border-radius:10px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+
+<!-- LEFT: ESTIMATOR -->
+<div class="col-lg-7">
+
+    <!-- CUSTOMER INFO (Optional) -->
+    <div class="est-card">
+        <div class="section-header">👤 Customer (Optional)</div>
+        <div class="row g-2">
+            <div class="col-md-4">
+                <input type="text" class="form-control" id="e-cust" placeholder="Customer Name">
+            </div>
+            <div class="col-md-3">
+                <input type="text" class="form-control" id="e-phone" placeholder="Phone">
+            </div>
+            <div class="col-md-3">
+                <input type="date" class="form-control" id="e-date">
+            </div>
+        </div>
+    </div>
+
+    <!-- DEFAULT RATES -->
+    <div class="est-card">
+        <div class="section-header">💰 Default Rates (Editable)</div>
+        <div class="row g-2">
+            <div class="col-12">
+                <div style="font-size:11px;font-weight:700;color:#555;margin-bottom:8px;">Aiswariyam (Weight Based — ₹/kg)</div>
+                <div class="d-flex gap-2 flex-wrap">
+                    {% for mm in ['6mm','8mm','10mm','12mm','16mm','20mm','25mm'] %}
+                    <div style="text-align:center;">
+                        <div style="font-size:10px;color:#888;margin-bottom:2px;">{{mm}}</div>
+                        <input type="number" class="form-control rate-inp" id="rate_ais_{{mm|replace('mm','')}}" value="78" oninput="updateRates()">
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            <div class="col-12 mt-2">
+                <div style="font-size:11px;font-weight:700;color:#555;margin-bottom:8px;">TATA (Piece Based — ₹/piece)</div>
+                <div class="d-flex gap-2 flex-wrap">
+                    {% set tata_defaults = {'6mm':180,'8mm':285,'10mm':445,'12mm':640,'16mm':1140,'20mm':1780,'25mm':2800} %}
+                    {% for mm,price in tata_defaults.items() %}
+                    <div style="text-align:center;">
+                        <div style="font-size:10px;color:#888;margin-bottom:2px;">{{mm}}</div>
+                        <input type="number" class="form-control rate-inp" id="rate_tata_{{mm|replace('mm','')}}" value="{{price}}" oninput="updateRates()">
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            <div class="col-md-4 mt-1">
+                <div style="font-size:11px;font-weight:700;color:#555;margin-bottom:4px;">GST %</div>
+                <div class="d-flex gap-2 align-items-center">
+                    <input type="number" class="form-control" id="gst-rate" value="18" style="width:80px;border-radius:8px;font-weight:700;" oninput="calcEstimate()">
+                    <span style="font-size:12px;color:#888;">% (default 18%)</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ESTIMATOR -->
+    <div class="est-card">
+        <div class="section-header">⚙️ Calculate Estimate</div>
+
+        <!-- Brand -->
+        <div class="mb-3">
+            <div style="font-size:12px;font-weight:600;color:#555;margin-bottom:8px;">① Brand</div>
+            <div class="d-flex gap-2">
+                <button class="brand-btn active" onclick="selBrand('ais',this)">Aiswariyam</button>
+                <button class="brand-btn" onclick="selBrand('tata',this)">TATA</button>
+            </div>
+        </div>
+
+        <!-- MM -->
+        <div class="mb-3">
+            <div style="font-size:12px;font-weight:600;color:#555;margin-bottom:8px;">② MM Size</div>
+            <div class="d-flex flex-wrap gap-2" id="mm-btns">
+                {% for mm in ['6mm','8mm','10mm','12mm','16mm','20mm','25mm'] %}
+                <button class="mm-btn" onclick="selMM('{{mm}}',this)">{{mm}}</button>
+                {% endfor %}
+            </div>
+            <div id="rate-display" style="margin-top:8px;"></div>
+        </div>
+
+        <!-- Mode: Weight or Rate -->
+        <div class="mb-3" id="calc-sec" style="display:none;">
+            <div style="font-size:12px;font-weight:600;color:#555;margin-bottom:8px;">③ Calculate By</div>
+            <div class="d-flex gap-2 mb-3">
+                <button class="mode-btn active" id="mode-weight" onclick="setMode('weight')">⚖️ By Weight (kg)</button>
+                <button class="mode-btn" id="mode-amount" onclick="setMode('amount')">💰 By Amount (₹)</button>
+                <button class="mode-btn" id="mode-pieces" onclick="setMode('pieces')">📦 By Pieces</button>
+            </div>
+
+            <!-- Weight mode -->
+            <div id="inp-weight">
+                <label style="font-size:12px;font-weight:600;color:#555;">Weight (kg)</label>
+                <div class="d-flex gap-2 align-items-center mt-1">
+                    <input type="number" class="form-control" id="val-weight" placeholder="e.g. 100" step="0.1" oninput="calcEstimate()" style="width:150px;border-radius:8px;font-size:15px;font-weight:700;">
+                    <span style="font-size:12px;color:#888;">kg → auto calculate amount</span>
+                </div>
+            </div>
+
+            <!-- Amount mode -->
+            <div id="inp-amount" style="display:none;">
+                <label style="font-size:12px;font-weight:600;color:#555;">Budget Amount (₹)</label>
+                <div class="d-flex gap-2 align-items-center mt-1">
+                    <input type="number" class="form-control" id="val-amount" placeholder="e.g. 5000" oninput="calcEstimate()" style="width:150px;border-radius:8px;font-size:15px;font-weight:700;">
+                    <span style="font-size:12px;color:#888;">₹ → auto calculate weight</span>
+                </div>
+            </div>
+
+            <!-- Pieces mode -->
+            <div id="inp-pieces" style="display:none;">
+                <label style="font-size:12px;font-weight:600;color:#555;">Number of Pieces</label>
+                <div class="d-flex gap-2 align-items-center mt-1">
+                    <input type="number" class="form-control" id="val-pieces" placeholder="e.g. 10" oninput="calcEstimate()" style="width:150px;border-radius:8px;font-size:15px;font-weight:700;">
+                    <span style="font-size:12px;color:#888;">pcs → auto calculate</span>
+                </div>
+            </div>
+
+            <!-- Results -->
+            <div class="result-box mt-3" id="result-box" style="display:none;">
+                <div class="row g-2 text-center">
+                    <div class="col-4">
+                        <div style="font-size:10px;opacity:0.7;">⚖️ Weight</div>
+                        <div style="font-size:18px;font-weight:800;" id="res-weight">—</div>
+                        <div style="font-size:10px;opacity:0.7;">kg</div>
+                    </div>
+                    <div class="col-4">
+                        <div style="font-size:10px;opacity:0.7;">📦 Pieces</div>
+                        <div style="font-size:18px;font-weight:800;" id="res-pieces">—</div>
+                        <div style="font-size:10px;opacity:0.7;">nos</div>
+                    </div>
+                    <div class="col-4">
+                        <div style="font-size:10px;opacity:0.7;">💰 Amount</div>
+                        <div style="font-size:18px;font-weight:800;" id="res-amount">—</div>
+                        <div style="font-size:10px;opacity:0.7;">₹</div>
+                    </div>
+                </div>
+                <hr style="border-color:rgba(255,255,255,0.2);margin:10px 0;">
+                <div class="row g-2 text-center">
+                    <div class="col-4">
+                        <div style="font-size:10px;opacity:0.7;">Taxable</div>
+                        <div style="font-size:14px;font-weight:700;" id="res-taxable">—</div>
+                    </div>
+                    <div class="col-4">
+                        <div style="font-size:10px;opacity:0.7;">GST</div>
+                        <div style="font-size:14px;font-weight:700;" id="res-gst">—</div>
+                    </div>
+                    <div class="col-4">
+                        <div style="font-size:10px;opacity:0.7;">Total + GST</div>
+                        <div style="font-size:16px;font-weight:800;color:#ffd700;" id="res-total-gst">—</div>
+                    </div>
+                </div>
+            </div>
+
+            <button class="btn w-100 mt-3" style="background:#b8360a;color:white;border-radius:10px;padding:10px;font-weight:700;" onclick="addToList()" id="add-est-btn" style="display:none;">
+                <i class="fas fa-plus me-2"></i>Add to Estimate List
+            </button>
+        </div>
+    </div>
+
+    <!-- ESTIMATE LIST -->
+    <div class="est-card" id="est-list-sec" style="display:none;">
+        <div class="section-header">📋 Estimate List</div>
+        <div id="est-list"></div>
+
+        <div class="mt-3 p-3" style="background:#f4f7fb;border-radius:10px;">
+            <div class="d-flex justify-content-between" style="font-size:13px;margin-bottom:4px;">
+                <span>Total Weight</span><span id="tot-weight" style="font-weight:700;color:#b8360a;">0 kg</span>
+            </div>
+            <div class="d-flex justify-content-between" style="font-size:13px;margin-bottom:4px;">
+                <span>Subtotal</span><span id="tot-sub">₹0</span>
+            </div>
+            <div class="d-flex justify-content-between" style="font-size:13px;margin-bottom:4px;">
+                <span>GST (<span id="tot-gst-pct">18</span>%)</span><span id="tot-gst">₹0</span>
+            </div>
+            <hr style="margin:6px 0;">
+            <div class="d-flex justify-content-between" style="font-size:16px;font-weight:800;color:#1a3c5e;">
+                <span>Grand Total</span><span id="tot-grand">₹0</span>
+            </div>
+        </div>
+
+        <div class="d-flex gap-2 mt-3">
+            <button class="btn btn-outline-danger w-50" onclick="clearList()" style="border-radius:10px;">🗑️ Clear</button>
+            <button class="btn w-50" style="background:#1a3c5e;color:white;border-radius:10px;font-weight:700;" onclick="generateEstimate()">
+                <i class="fas fa-file-invoice me-2"></i>Generate Quote
+            </button>
+        </div>
+    </div>
+
+</div>
+
+<!-- RIGHT: PREVIEW -->
+<div class="col-lg-5">
+    <div class="est-card" id="preview-card" style="display:none;">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div class="section-header mb-0">👁️ Preview</div>
+            <div class="d-flex gap-2">
+                <button class="btn btn-sm" style="background:#b8360a;color:white;border-radius:8px;" onclick="document.getElementById('est-preview').contentWindow.print()">
+                    <i class="fas fa-print me-1"></i>Print
+                </button>
+                <button class="btn btn-sm" style="background:#25D366;color:white;border-radius:8px;" onclick="shareWA()">
+                    <i class="fab fa-whatsapp me-1"></i>WA
+                </button>
+            </div>
+        </div>
+        <iframe id="est-preview"></iframe>
+    </div>
+</div>
+</div>
+
+<script>
+// Standard weights per piece (12m bar)
+const STD_WEIGHT = { '6mm':2.67,'8mm':4.74,'10mm':7.40,'12mm':10.67,'16mm':18.96,'20mm':29.62,'25mm':46.20 };
+
+let sBrand = 'ais', sMM = '', sMode = 'weight';
+let estimateList = [];
+let currentResult = null;
+
+window.onload = function() {
+    document.getElementById('e-date').value = new Date().toISOString().split('T')[0];
+};
+
+function selBrand(brand, btn) {
+    sBrand = brand;
+    document.querySelectorAll('.brand-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    if (sMM) updateRateDisplay();
+}
+
+function selMM(mm, btn) {
+    sMM = mm;
+    document.querySelectorAll('.mm-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    updateRateDisplay();
+    document.getElementById('calc-sec').style.display = 'block';
+    calcEstimate();
+}
+
+function updateRateDisplay() {
+    if (!sMM) return;
+    const key = sMM.replace('mm','');
+    const rate = sBrand === 'ais'
+        ? document.getElementById('rate_ais_'+key).value + ' ₹/kg'
+        : document.getElementById('rate_tata_'+key).value + ' ₹/piece';
+    document.getElementById('rate-display').innerHTML =
+        `<span style="background:#fff3e0;color:#b8360a;padding:5px 14px;border-radius:8px;font-size:13px;font-weight:700;">
+            ${sBrand==='ais'?'Aiswariyam':'TATA'} ${sMM} — ${rate}
+        </span>`;
+}
+
+function updateRates() { if (sMM) { updateRateDisplay(); calcEstimate(); } }
+
+function setMode(mode) {
+    sMode = mode;
+    ['weight','amount','pieces'].forEach(m => {
+        document.getElementById('inp-'+m).style.display = m===mode ? 'block':'none';
+        document.getElementById('mode-'+m).classList.toggle('active', m===mode);
+    });
+    calcEstimate();
+}
+
+function r2(n) { return Math.round(n*100)/100; }
+
+function calcEstimate() {
+    if (!sMM) return;
+    const key = sMM.replace('mm','');
+    const gstPct = parseFloat(document.getElementById('gst-rate').value) || 18;
+    const wpc = STD_WEIGHT[sMM] || 0;
+
+    let weight=0, pieces=0, amount=0;
+
+    if (sBrand === 'ais') {
+        const rateKg = parseFloat(document.getElementById('rate_ais_'+key).value) || 0;
+        if (sMode === 'weight') {
+            weight = parseFloat(document.getElementById('val-weight').value) || 0;
+            amount = r2(weight * rateKg);
+            pieces = wpc > 0 ? r2(weight / wpc) : 0;
+        } else if (sMode === 'amount') {
+            amount = parseFloat(document.getElementById('val-amount').value) || 0;
+            weight = rateKg > 0 ? r2(amount / rateKg) : 0;
+            pieces = wpc > 0 ? r2(weight / wpc) : 0;
+        } else {
+            pieces = parseFloat(document.getElementById('val-pieces').value) || 0;
+            weight = r2(pieces * wpc);
+            amount = r2(weight * rateKg);
+        }
+    } else {
+        // TATA piece based
+        const ratePc = parseFloat(document.getElementById('rate_tata_'+key).value) || 0;
+        if (sMode === 'pieces') {
+            pieces = parseFloat(document.getElementById('val-pieces').value) || 0;
+            amount = r2(pieces * ratePc);
+            weight = r2(pieces * wpc);
+        } else if (sMode === 'amount') {
+            amount = parseFloat(document.getElementById('val-amount').value) || 0;
+            pieces = ratePc > 0 ? r2(amount / ratePc) : 0;
+            weight = r2(pieces * wpc);
+        } else {
+            weight = parseFloat(document.getElementById('val-weight').value) || 0;
+            pieces = wpc > 0 ? r2(weight / wpc) : 0;
+            amount = r2(pieces * ratePc);
+        }
+    }
+
+    if (amount <= 0) { document.getElementById('result-box').style.display='none'; return; }
+
+    const taxable = r2(amount / (1 + gstPct/100));
+    const gstAmt = r2(amount - taxable);
+    const totalGst = amount;
+
+    document.getElementById('res-weight').textContent = weight.toFixed(2);
+    document.getElementById('res-pieces').textContent = Math.ceil(pieces);
+    document.getElementById('res-amount').textContent = '₹'+amount.toFixed(2);
+    document.getElementById('res-taxable').textContent = '₹'+taxable.toFixed(2);
+    document.getElementById('res-gst').textContent = '₹'+gstAmt.toFixed(2);
+    document.getElementById('res-total-gst').textContent = '₹'+totalGst.toFixed(2);
+    document.getElementById('result-box').style.display = 'block';
+    document.getElementById('add-est-btn').style.display = 'block';
+
+    currentResult = { brand: sBrand==='ais'?'Aiswariyam':'TATA', mm:sMM, weight, pieces:Math.ceil(pieces), amount, taxable, gstAmt, totalGst, gstPct };
+}
+
+function addToList() {
+    if (!currentResult) return;
+    estimateList.push({...currentResult});
+    renderList();
+    // Reset inputs
+    ['val-weight','val-amount','val-pieces'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('result-box').style.display = 'none';
+}
+
+function removeEst(i) { estimateList.splice(i,1); renderList(); }
+
+function renderList() {
+    const el = document.getElementById('est-list');
+    if (!estimateList.length) { document.getElementById('est-list-sec').style.display='none'; return; }
+    document.getElementById('est-list-sec').style.display='block';
+
+    el.innerHTML = estimateList.map((e,i) => `
+        <div style="background:#f8f9fa;border-radius:10px;padding:10px 14px;margin-bottom:8px;border:1px solid #eee;">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <div style="font-size:13px;font-weight:700;color:#1a3c5e;">${e.brand} ${e.mm}</div>
+                    <div style="font-size:11px;color:#888;">
+                        ⚖️ ${e.weight.toFixed(2)}kg | 📦 ${e.pieces} pcs
+                    </div>
+                </div>
+                <div style="text-align:right;">
+                    <div style="font-size:14px;font-weight:800;color:#b8360a;">₹${e.amount.toFixed(2)}</div>
+                    <div style="font-size:10px;color:#888;">+GST: ₹${e.totalGst.toFixed(2)}</div>
+                    <button class="btn btn-sm btn-outline-danger mt-1" onclick="removeEst(${i})" style="border-radius:6px;font-size:10px;padding:1px 6px;">✕</button>
+                </div>
+            </div>
+        </div>`).join('');
+
+    const totW = estimateList.reduce((s,e)=>s+e.weight,0);
+    const totSub = estimateList.reduce((s,e)=>s+e.amount,0);
+    const totGst = estimateList.reduce((s,e)=>s+e.gstAmt,0);
+    const totGrand = estimateList.reduce((s,e)=>s+e.totalGst,0);
+    const gstPct = document.getElementById('gst-rate').value;
+
+    document.getElementById('tot-weight').textContent = totW.toFixed(2)+' kg';
+    document.getElementById('tot-sub').textContent = '₹'+totSub.toFixed(2);
+    document.getElementById('tot-gst-pct').textContent = gstPct;
+    document.getElementById('tot-gst').textContent = '₹'+totGst.toFixed(2);
+    document.getElementById('tot-grand').textContent = '₹'+totGrand.toFixed(2);
+}
+
+function clearList() { estimateList=[]; renderList(); }
+
+function generateEstimate() {
+    if (!estimateList.length) { alert('Add items first!'); return; }
+    fetch('/estimator/generate', {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({
+            customer: document.getElementById('e-cust').value,
+            phone: document.getElementById('e-phone').value,
+            date: document.getElementById('e-date').value,
+            items: estimateList,
+            gst_pct: parseFloat(document.getElementById('gst-rate').value)||18
+        })
+    })
+    .then(r=>r.json())
+    .then(res=>{
+        if(res.success){
+            document.getElementById('est-preview').srcdoc = res.html;
+            document.getElementById('preview-card').style.display='block';
+            document.getElementById('preview-card').scrollIntoView({behavior:'smooth'});
+        }
+    });
+}
+
+function shareWA() {
+    const ph = document.getElementById('e-phone').value.replace(/\D/g,'');
+    if(!ph){alert('Enter phone!');return;}
+    const tot = estimateList.reduce((s,e)=>s+e.totalGst,0);
+    const msg = 'Dear Customer,\n\nSteel Estimate from Thanush Traders:\n' +
+        estimateList.map(e=>`• ${e.brand} ${e.mm}: ${e.weight.toFixed(2)}kg = ₹${e.totalGst.toFixed(2)}`).join('\n') +
+        '\n\nTotal (incl. GST): ₹'+tot.toFixed(2)+'\n\nThank you! 🙏';
+    window.open('https://wa.me/91'+ph+'?text='+encodeURIComponent(msg),'_blank');
+}
+</script>
+{% endblock %}

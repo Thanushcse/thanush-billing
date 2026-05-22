@@ -1,0 +1,302 @@
+{% extends "base.html" %}
+{% block title %}Pending Payments{% endblock %}
+{% block page_title %}⏳ Pending Payments{% endblock %}
+
+{% block extra_css %}
+<style>
+.pending-card {
+    background: white;
+    border-radius: 14px;
+    padding: 16px 20px;
+    margin-bottom: 12px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+    border-left: 5px solid #e74c3c;
+    transition: all 0.2s;
+}
+.pending-card:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0,0,0,0.1); }
+.pending-card.overdue { border-left-color: #c0392b; background: #fff8f8; }
+.pending-card.due-soon { border-left-color: #f39c12; background: #fffef8; }
+.overdue-badge {
+    background: #c0392b; color: white;
+    font-size: 10px; font-weight: 700;
+    padding: 2px 8px; border-radius: 10px;
+    margin-left: 8px;
+}
+.due-soon-badge {
+    background: #f39c12; color: white;
+    font-size: 10px; font-weight: 700;
+    padding: 2px 8px; border-radius: 10px;
+    margin-left: 8px;
+}
+.pay-input {
+    width: 110px !important;
+    border-radius: 8px !important;
+    border: 1.5px solid #dde3ea !important;
+    font-size: 13px !important;
+    padding: 6px 10px !important;
+}
+.progress-bar-custom {
+    height: 8px;
+    border-radius: 4px;
+    background: #e8edf3;
+    overflow: hidden;
+    margin-top: 6px;
+}
+.progress-fill {
+    height: 100%;
+    border-radius: 4px;
+    background: linear-gradient(90deg, #27ae60, #2ecc71);
+    transition: width 0.3s ease;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- SUMMARY CARDS -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="stat-card danger">
+            <div style="font-size:22px;margin-bottom:6px;">⏳</div>
+            <div class="stat-value" style="color:#c0392b;">₹{{ "%.0f"|format(total_pending) }}</div>
+            <div class="stat-label">Total Pending</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-card">
+            <div style="font-size:22px;margin-bottom:6px;">👥</div>
+            <div class="stat-value">{{ total_customers }}</div>
+            <div class="stat-label">Customers</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-card" style="border-color:#c0392b;">
+            <div style="font-size:22px;margin-bottom:6px;">🔴</div>
+            <div class="stat-value" style="color:#c0392b;">{{ overdue_count }}</div>
+            <div class="stat-label">Overdue</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-card success">
+            <div style="font-size:22px;margin-bottom:6px;">✅</div>
+            <div class="stat-value" style="color:#27ae60;">{{ paid_history|length }}</div>
+            <div class="stat-label">Paid This Month</div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+<!-- LEFT: PENDING LIST -->
+<div class="col-lg-8">
+
+    <!-- SEARCH + ADD -->
+    <div class="form-card mb-3">
+        <div class="row g-2 align-items-center">
+            <div class="col-md-6">
+                <form method="GET">
+                    <div class="input-group">
+                        <input type="text" name="search" class="form-control"
+                               placeholder="🔍 Search customer..."
+                               value="{{ search }}"
+                               style="border-radius:8px 0 0 8px!important;">
+                        <button type="submit" class="btn btn-primary"
+                                style="border-radius:0 8px 8px 0!important;">Search</button>
+                    </div>
+                </form>
+            </div>
+            <div class="col-md-6 text-md-end">
+                <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addModal">
+                    <i class="fas fa-plus me-2"></i>Add Pending
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PENDING CARDS -->
+    {% if payments %}
+        {% for p in payments %}
+        {% set paid_pct = ((p['paid'] / p['total']) * 100) if p['total'] > 0 else 0 %}
+
+        {% set is_overdue = false %}
+        {% set is_due_soon = false %}
+        {% if p['due_date'] %}
+            {% if p['due_date'] < today %}
+                {% set is_overdue = true %}
+            {% elif p['due_date'] <= (today) %}
+                {% set is_due_soon = true %}
+            {% endif %}
+        {% endif %}
+
+        <div class="pending-card {% if is_overdue %}overdue{% elif is_due_soon %}due-soon{% endif %}">
+            <div class="row g-2 align-items-start">
+
+                <!-- CUSTOMER INFO -->
+                <div class="col-md-4">
+                    <div style="font-size:15px;font-weight:800;color:#1a3c5e;">
+                        {{ p['customer'] }}
+                        {% if is_overdue %}
+                        <span class="overdue-badge">OVERDUE</span>
+                        {% endif %}
+                    </div>
+                    <div style="font-size:12px;color:#888;margin-top:4px;line-height:1.8;">
+                        📞 {{ p['phone'] or '—' }}<br>
+                        🧾 {{ p['invoice_no'] }}<br>
+                        📅 {{ p['date'] }}
+                        {% if p['due_date'] %}
+                        <br>⏰ Due: <b style="color:{% if is_overdue %}#c0392b{% else %}#555{% endif %};">{{ p['due_date'] }}</b>
+                        {% endif %}
+                    </div>
+                    {% if p['notes'] %}
+                    <div style="font-size:11px;color:#555;margin-top:6px;background:#f8f9fa;padding:6px 8px;border-radius:6px;">
+                        📝 {{ p['notes'] }}
+                    </div>
+                    {% endif %}
+                </div>
+
+                <!-- AMOUNT INFO -->
+                <div class="col-md-4">
+                    <div style="margin-bottom:8px;">
+                        <div class="d-flex justify-content-between" style="font-size:12px;color:#888;">
+                            <span>Total</span><span>₹{{ "%.2f"|format(p['total']) }}</span>
+                        </div>
+                        <div class="d-flex justify-content-between" style="font-size:12px;color:#27ae60;">
+                            <span>Paid</span><span>₹{{ "%.2f"|format(p['paid']) }}</span>
+                        </div>
+                        <div class="d-flex justify-content-between" style="font-size:15px;font-weight:800;color:#c0392b;">
+                            <span>Balance</span><span>₹{{ "%.2f"|format(p['balance']) }}</span>
+                        </div>
+                    </div>
+                    <!-- Progress bar -->
+                    <div class="progress-bar-custom">
+                        <div class="progress-fill" style="width:{{ paid_pct|round }}%;"></div>
+                    </div>
+                    <div style="font-size:10px;color:#888;margin-top:3px;text-align:right;">
+                        {{ paid_pct|round }}% paid
+                    </div>
+                </div>
+
+                <!-- ACTIONS -->
+                <div class="col-md-4">
+                    <div class="d-flex flex-column gap-2">
+
+                        <!-- Receive Payment -->
+                        <form method="POST" action="{{ url_for('pending.mark_paid', pid=p['id']) }}"
+                              class="d-flex gap-1">
+                            <input type="number" name="amount" class="form-control pay-input"
+                                   placeholder="₹ Amount" step="0.01"
+                                   max="{{ p['balance'] }}" required>
+                            <button type="submit" class="btn btn-success btn-sm"
+                                    style="border-radius:8px;font-weight:600;white-space:nowrap;">
+                                💳 Collect
+                            </button>
+                        </form>
+
+                        <!-- Full Payment -->
+                        <form method="POST" action="{{ url_for('pending.mark_paid', pid=p['id']) }}">
+                            <input type="hidden" name="amount" value="{{ p['balance'] }}">
+                            <button type="submit" class="btn btn-outline-success btn-sm w-100"
+                                    style="border-radius:8px;font-size:12px;">
+                                ✅ Full Payment (₹{{ "%.0f"|format(p['balance']) }})
+                            </button>
+                        </form>
+
+                        <!-- WhatsApp Reminder -->
+                        <a href="{{ url_for('pending.whatsapp_reminder', pid=p['id']) }}"
+                           target="_blank"
+                           class="btn btn-sm w-100"
+                           style="background:#25D366;color:white;border-radius:8px;font-size:12px;">
+                            <i class="fab fa-whatsapp me-1"></i>Send Reminder
+                        </a>
+
+                        <!-- Update Due Date -->
+                        <form method="POST" action="{{ url_for('pending.update_due', pid=p['id']) }}"
+                              class="d-flex gap-1">
+                            <input type="date" name="due_date" class="form-control"
+                                   value="{{ p['due_date'] or '' }}"
+                                   style="font-size:11px;border-radius:8px!important;padding:4px 8px!important;">
+                            <button type="submit" class="btn btn-sm btn-outline-primary"
+                                    style="border-radius:8px;">✓</button>
+                        </form>
+
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+
+    {% else %}
+    <div class="form-card text-center py-5">
+        <div style="font-size:60px;margin-bottom:16px;">🎉</div>
+        <div style="font-size:20px;font-weight:700;color:#27ae60;">No Pending Payments!</div>
+        <p style="color:#888;margin-top:8px;">All customers have cleared their dues.</p>
+    </div>
+    {% endif %}
+</div>
+
+<!-- RIGHT: ADD + HISTORY -->
+<div class="col-lg-4">
+
+    <!-- QUICK ADD -->
+    <div class="form-card mb-3">
+        <div class="section-header">➕ Quick Add</div>
+        <form method="POST" action="{{ url_for('pending.add_pending') }}">
+            <div class="mb-2">
+                <input type="text" name="customer" class="form-control"
+                       placeholder="Customer Name *" required>
+            </div>
+            <div class="mb-2">
+                <input type="text" name="phone" class="form-control"
+                       placeholder="Phone Number">
+            </div>
+            <div class="row g-2 mb-2">
+                <div class="col-6">
+                    <input type="number" name="total" class="form-control"
+                           placeholder="Total ₹" step="0.01" required>
+                </div>
+                <div class="col-6">
+                    <input type="number" name="paid" class="form-control"
+                           placeholder="Paid ₹" step="0.01" value="0">
+                </div>
+            </div>
+            <div class="mb-2">
+                <label style="font-size:11px;font-weight:600;color:#555;">Due Date</label>
+                <input type="date" name="due_date" class="form-control">
+            </div>
+            <div class="mb-3">
+                <textarea name="notes" class="form-control" rows="2"
+                          placeholder="Item details, notes..."></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary w-100">
+                <i class="fas fa-plus me-2"></i>Add
+            </button>
+        </form>
+    </div>
+
+    <!-- PAID HISTORY -->
+    {% if paid_history %}
+    <div class="table-card">
+        <div class="p-3 border-bottom" style="font-weight:700;color:#27ae60;font-size:14px;">
+            ✅ Recently Paid
+        </div>
+        <div style="max-height:350px;overflow-y:auto;">
+            {% for p in paid_history %}
+            <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom">
+                <div>
+                    <div style="font-size:13px;font-weight:600;">{{ p['customer'] }}</div>
+                    <div style="font-size:11px;color:#888;">{{ p['date'] }}</div>
+                </div>
+                <div style="text-align:right;">
+                    <div style="font-size:13px;font-weight:700;color:#27ae60;">
+                        ₹{{ "%.0f"|format(p['total']) }}
+                    </div>
+                    <div style="font-size:10px;color:#888;">Cleared</div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+</div>
+</div>
+{% endblock %}

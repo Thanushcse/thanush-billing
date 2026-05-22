@@ -1,0 +1,697 @@
+{% extends "base.html" %}
+{% block title %}New Bill{% endblock %}
+{% block page_title %}🧾 New Bill{% endblock %}
+
+{% block extra_css %}
+<style>
+.cart-table th { font-size: 11px; padding: 8px 10px; }
+.cart-table td { font-size: 12px; padding: 6px 10px; vertical-align: middle; }
+.product-item {
+    cursor: pointer;
+    transition: background 0.15s;
+    padding: 10px 14px;
+    border-bottom: 1px solid #f0f0f0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+.product-item:hover { background: #f0f5ff; }
+.product-item:last-child { border-bottom: none; }
+#invoice-preview { width: 100%; height: 700px; border: none; border-radius: 10px; }
+</style>
+{% endblock %}
+
+{% block content %}
+{% if low_stock %}
+<div class="alert-stock mb-3">
+    <i class="fas fa-exclamation-triangle me-2"></i><b>Low Stock:</b>
+    {% for p in low_stock %}<span class="badge bg-warning text-dark ms-1">{{ p['name'] }}: {{ p['stock'] }}</span>{% endfor %}
+</div>
+{% endif %}
+
+{% if prefill %}
+<div class="alert mb-3" style="background:#d4edda;border:1px solid #b7ebc8;border-radius:10px;font-size:13px;color:#155724;">
+    <i class="fas fa-check-circle me-2"></i><b>Website Order Loaded!</b> — {{ prefill.cust_name }}
+</div>
+{% endif %}
+
+<div class="row g-3">
+    <div class="col-lg-7">
+
+        <!-- CUSTOMER -->
+        <div class="form-card mb-3">
+            <div class="section-header">👤 Customer Details</div>
+            <div class="row g-2">
+                <div class="col-md-6">
+                    <label class="form-label" style="font-size:12px;font-weight:600;">Select Customer</label>
+                    <select class="form-select" id="cust-select" onchange="fillCustomer()">
+                        <option value="">➕ New Customer</option>
+                        {% for c in customers %}
+                        <option value="{{ c['id'] }}"
+                            data-name="{{ c['name'] }}"
+                            data-phone="{{ c['phone'] }}"
+                            data-address="{{ c['address'] or '' }}"
+                            data-gst="{{ c['gst_no'] or '' }}">
+                            {{ c['name'] }} — {{ c['phone'] }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" style="font-size:12px;font-weight:600;">Phone *</label>
+                    <input type="text" class="form-control" id="cust-phone"
+                           placeholder="Phone number" oninput="saveDraft()">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" style="font-size:12px;font-weight:600;">Customer Name *</label>
+                    <input type="text" class="form-control" id="cust-name"
+                           placeholder="Customer name" oninput="saveDraft()">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" style="font-size:12px;font-weight:600;">GST No (optional)</label>
+                    <input type="text" class="form-control" id="cust-gst" placeholder="Customer GST">
+                </div>
+                <div class="col-8">
+                    <label class="form-label" style="font-size:12px;font-weight:600;">Address</label>
+                    <textarea class="form-control" id="cust-address" rows="2"
+                              placeholder="Door No, Street, City" oninput="saveDraft()"></textarea>
+                </div>
+                <div class="col-4">
+                    <label class="form-label" style="font-size:12px;font-weight:600;">📅 Bill Date</label>
+                    <input type="date" class="form-control" id="bill-date">
+                </div>
+            </div>
+        </div>
+
+        <!-- ADD PRODUCT — SUPER SEARCH -->
+        <div class="form-card mb-3">
+            <div class="section-header">📦 Add Product</div>
+
+            <!-- Search Box -->
+            <div style="position:relative;">
+                <div class="input-group">
+                    <span class="input-group-text" style="background:#f4f7fb;border-color:#dde3ea;">
+                        <i class="fas fa-search" style="color:#888;"></i>
+                    </span>
+                    <input type="text" class="form-control" id="product-search"
+                           placeholder="🔍 Type product name to search..."
+                           oninput="searchProducts()"
+                           autocomplete="off"
+                           style="border-left:none!important;">
+                    <button class="btn btn-outline-secondary" onclick="clearSearch()"
+                            style="border-radius:0 8px 8px 0!important;font-size:12px;">✕</button>
+                </div>
+
+                <!-- LIVE RESULTS -->
+                <div id="product-list"
+                     style="display:none;position:absolute;top:100%;left:0;right:0;
+                            background:white;border:1.5px solid #dde3ea;
+                            border-radius:0 0 12px 12px;
+                            box-shadow:0 8px 24px rgba(0,0,0,0.12);
+                            z-index:999;max-height:280px;overflow-y:auto;">
+                </div>
+            </div>
+
+            <!-- TABS: Search vs Manual -->
+            <div class="d-flex gap-2 mt-3 mb-2">
+                <button id="tab-search" onclick="switchTab('search')"
+                    style="border-radius:8px;padding:6px 16px;font-size:12px;font-weight:700;
+                           background:#1a3c5e;color:white;border:2px solid #1a3c5e;cursor:pointer;">
+                    🔍 Search Product
+                </button>
+                <button id="tab-manual" onclick="switchTab('manual')"
+                    style="border-radius:8px;padding:6px 16px;font-size:12px;font-weight:700;
+                           background:white;color:#1a3c5e;border:2px solid #dde3ea;cursor:pointer;">
+                    ✏️ Manual Entry
+                </button>
+            </div>
+
+            <!-- QUICK ADD BOX (Search result) -->
+            <div id="quick-add-box"
+                 style="display:none;margin-top:8px;background:#f4f7fb;
+                        border-radius:12px;padding:14px;border:2px solid #1a3c5e;">
+                <div style="font-size:13px;font-weight:700;color:#1a3c5e;margin-bottom:10px;"
+                     id="qa-prod-name"></div>
+                <div class="row g-2">
+                    <div class="col-4">
+                        <label style="font-size:11px;font-weight:600;color:#555;">Qty</label>
+                        <input type="number" class="form-control" id="qa-qty" value="1"
+                               min="0.1" step="0.1" oninput="calcQA()"
+                               style="font-weight:700;font-size:15px;text-align:center;">
+                    </div>
+                    <div class="col-4">
+                        <label style="font-size:11px;font-weight:600;color:#555;">Rate ₹</label>
+                        <input type="number" class="form-control" id="qa-rate"
+                               step="0.5" oninput="calcQA()"
+                               style="font-weight:700;font-size:15px;">
+                    </div>
+                    <div class="col-4">
+                        <label style="font-size:11px;font-weight:600;color:#555;">Disc%</label>
+                        <input type="number" class="form-control" id="qa-disc"
+                               value="0" min="0" max="100" oninput="calcQA()"
+                               style="font-weight:700;font-size:15px;">
+                    </div>
+                    <div class="col-6">
+                        <label style="font-size:11px;font-weight:600;color:#555;">GST%</label>
+                        <select class="form-select" id="qa-gst" onchange="calcQA()">
+                            <option value="0">0%</option>
+                            <option value="5">5%</option>
+                            <option value="12">12%</option>
+                            <option value="18" selected>18%</option>
+                            <option value="28">28%</option>
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <label style="font-size:11px;font-weight:600;color:#555;">Amount</label>
+                        <div style="background:white;border:1.5px solid #27ae60;border-radius:8px;
+                                    padding:8px 12px;font-size:16px;font-weight:800;color:#27ae60;"
+                             id="qa-amt">₹0.00</div>
+                    </div>
+                </div>
+                <div class="d-flex gap-2 mt-2">
+                    <button class="btn btn-primary w-100" onclick="addFromQA()"
+                            style="border-radius:10px;padding:10px;font-size:14px;font-weight:700;">
+                        <i class="fas fa-plus me-2"></i>Add to Cart
+                    </button>
+                    <button class="btn btn-outline-secondary" onclick="closeQA()"
+                            style="border-radius:10px;padding:10px;">✕</button>
+                </div>
+                <div id="qa-stock-info"
+                     style="font-size:11px;color:#888;margin-top:6px;text-align:center;"></div>
+            </div>
+
+            <!-- MANUAL ENTRY BOX -->
+            <div id="manual-box" style="display:none;margin-top:8px;background:#fff8f0;
+                 border-radius:12px;padding:14px;border:2px solid #e67e22;">
+                <div style="font-size:13px;font-weight:700;color:#e67e22;margin-bottom:10px;">
+                    ✏️ Manual Product Entry
+                </div>
+                <div class="row g-2">
+                    <div class="col-12">
+                        <label style="font-size:11px;font-weight:600;color:#555;">Product Name *</label>
+                        <input type="text" class="form-control" id="man-name"
+                               placeholder="e.g. Ramco Cement, JSW Paint...">
+                    </div>
+                    <div class="col-6">
+                        <label style="font-size:11px;font-weight:600;color:#555;">HSN Code</label>
+                        <input type="text" class="form-control" id="man-hsn" placeholder="e.g. 2523">
+                    </div>
+                    <div class="col-6">
+                        <label style="font-size:11px;font-weight:600;color:#555;">Unit</label>
+                        <select class="form-select" id="man-unit">
+                            <option>Nos</option>
+                            <option>Kg</option>
+                            <option>Bag</option>
+                            <option>Litre</option>
+                            <option>Box</option>
+                            <option>Mtr</option>
+                            <option>Ton</option>
+                        </select>
+                    </div>
+                    <div class="col-3">
+                        <label style="font-size:11px;font-weight:600;color:#555;">Qty</label>
+                        <input type="number" class="form-control" id="man-qty"
+                               value="1" min="0.1" step="0.1" oninput="calcMan()"
+                               style="font-weight:700;text-align:center;">
+                    </div>
+                    <div class="col-3">
+                        <label style="font-size:11px;font-weight:600;color:#555;">Rate ₹</label>
+                        <input type="number" class="form-control" id="man-rate"
+                               placeholder="0" step="0.5" oninput="calcMan()"
+                               style="font-weight:700;">
+                    </div>
+                    <div class="col-3">
+                        <label style="font-size:11px;font-weight:600;color:#555;">Disc%</label>
+                        <input type="number" class="form-control" id="man-disc"
+                               value="0" min="0" oninput="calcMan()"
+                               style="font-weight:700;">
+                    </div>
+                    <div class="col-3">
+                        <label style="font-size:11px;font-weight:600;color:#555;">GST%</label>
+                        <select class="form-select" id="man-gst" onchange="calcMan()">
+                            <option value="0">0%</option>
+                            <option value="5">5%</option>
+                            <option value="12">12%</option>
+                            <option value="18" selected>18%</option>
+                            <option value="28">28%</option>
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <div style="background:white;border:1.5px solid #27ae60;border-radius:8px;
+                                    padding:8px 12px;display:flex;justify-content:space-between;align-items:center;">
+                            <span style="font-size:12px;color:#888;">Amount</span>
+                            <span style="font-size:18px;font-weight:800;color:#27ae60;"
+                                  id="man-amt">₹0.00</span>
+                        </div>
+                    </div>
+                </div>
+                <button class="btn w-100 mt-2" onclick="addManual()"
+                        style="background:#e67e22;color:white;border-radius:10px;
+                               padding:10px;font-size:14px;font-weight:700;">
+                    <i class="fas fa-plus me-2"></i>Add to Cart
+                </button>
+            </div>
+
+            <input type="hidden" id="sel-prod-name">
+            <input type="hidden" id="sel-prod-hsn">
+            <input type="hidden" id="sel-prod-unit">
+        </div>
+
+        <!-- CART -->
+        <div class="form-card mb-3" id="cart-section" style="display:none;">
+            <div class="section-header">🛒 Cart</div>
+            <div class="table-responsive">
+                <table class="table cart-table">
+                    <thead><tr>
+                        <th>Product</th><th>Qty</th><th>Rate</th>
+                        <th>Disc%</th><th>GST%</th><th>Amount</th><th></th>
+                    </tr></thead>
+                    <tbody id="cart-body"></tbody>
+                </table>
+            </div>
+            <div class="row g-2 mt-2">
+                <div class="col-md-6">
+                    <label class="form-label" style="font-size:12px;font-weight:600;">💳 Paid Amount (₹)</label>
+                    <input type="number" class="form-control" id="paid-amount"
+                           value="0" min="0" oninput="updateTotals()">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" style="font-size:12px;font-weight:600;">📄 Bill Type</label>
+                    <select class="form-select" id="bill-type">
+                        <option value="Invoice">Invoice</option>
+                        <option value="Estimate">Estimate</option>
+                    </select>
+                </div>
+                <div class="col-12">
+                    <label class="form-label" style="font-size:12px;font-weight:600;">📝 Notes (optional)</label>
+                    <textarea class="form-control" id="bill-notes" rows="2"
+                              placeholder="Delivery notes..." oninput="saveDraft()"></textarea>
+                </div>
+            </div>
+            <div class="mt-3 p-3" style="background:#f4f7fb;border-radius:10px;">
+                <div class="d-flex justify-content-between" style="font-size:13px;">
+                    <span>Taxable</span><span id="show-taxable">₹0.00</span>
+                </div>
+                <div class="d-flex justify-content-between" style="font-size:13px;">
+                    <span>CGST (9%)</span><span id="show-cgst">₹0.00</span>
+                </div>
+                <div class="d-flex justify-content-between" style="font-size:13px;">
+                    <span>SGST (9%)</span><span id="show-sgst">₹0.00</span>
+                </div>
+                <hr style="margin:8px 0;">
+                <div class="d-flex justify-content-between"
+                     style="font-size:15px;font-weight:700;color:#1a3c5e;">
+                    <span>Grand Total</span><span id="show-total">₹0.00</span>
+                </div>
+                <div class="d-flex justify-content-between" style="font-size:13px;">
+                    <span>Balance</span>
+                    <span id="show-balance" style="color:#c0392b;font-weight:600;">₹0.00</span>
+                </div>
+            </div>
+            <button class="btn btn-primary w-100 mt-3" onclick="generateBill()"
+                    style="padding:12px;font-size:15px;">
+                <i class="fas fa-file-invoice me-2"></i>Generate Bill
+            </button>
+        </div>
+    </div>
+
+    <!-- PREVIEW -->
+    <div class="col-lg-5">
+        <div class="form-card" id="preview-card" style="display:none;">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div class="section-header mb-0">👁️ Invoice Preview</div>
+                <div class="d-flex gap-2">
+                    <button class="btn btn-sm btn-primary" onclick="printInvoice()">
+                        <i class="fas fa-print me-1"></i>Print
+                    </button>
+                    <button class="btn btn-sm"
+                            style="background:#25D366;color:white;border-radius:8px;"
+                            onclick="shareWhatsApp()">
+                        <i class="fab fa-whatsapp me-1"></i>WhatsApp
+                    </button>
+                </div>
+            </div>
+            <iframe id="invoice-preview"></iframe>
+        </div>
+    </div>
+</div>
+
+<script>
+let cart = [];
+let selProduct = {};
+let searchResults = [];
+
+{% if prefill %}
+var PREFILL = {{ prefill | tojson | safe }};
+{% else %}
+var PREFILL = null;
+{% endif %}
+
+window.onload = function() {
+    var today = new Date().toISOString().split('T')[0];
+    document.getElementById('bill-date').value = today;
+    loadDraft();
+    if (PREFILL) {
+        document.getElementById('cust-name').value = PREFILL.cust_name || '';
+        document.getElementById('cust-phone').value = PREFILL.cust_phone || '';
+        document.getElementById('cust-address').value = PREFILL.cust_address || '';
+        var items = PREFILL.items || [];
+        items.forEach(function(item) {
+            if (item.type !== 'tmt') {
+                cart.push({
+                    name: item.name || '', hsn: item.hsn || '',
+                    unit: item.unit || 'Nos', qty: Number(item.qty) || 1,
+                    rate: Number(item.rate) || 0, discount: Number(item.discount) || 0,
+                    gst_rate: Number(item.gst_rate) || 18, amount: Number(item.amount) || 0
+                });
+            }
+        });
+        renderCart();
+    }
+};
+
+// ===================== CUSTOMER =====================
+function fillCustomer() {
+    var sel = document.getElementById('cust-select');
+    var opt = sel.options[sel.selectedIndex];
+    if (opt.value) {
+        document.getElementById('cust-name').value = opt.dataset.name;
+        document.getElementById('cust-phone').value = opt.dataset.phone;
+        document.getElementById('cust-address').value = opt.dataset.address;
+        document.getElementById('cust-gst').value = opt.dataset.gst;
+    } else {
+        ['cust-name','cust-phone','cust-address','cust-gst'].forEach(function(id) {
+            document.getElementById(id).value = '';
+        });
+    }
+    saveDraft();
+}
+
+// ===================== SEARCH =====================
+var searchTimeout;
+
+function searchProducts() {
+    clearTimeout(searchTimeout);
+    var q = document.getElementById('product-search').value.trim();
+    if (q.length < 1) {
+        document.getElementById('product-list').style.display = 'none';
+        return;
+    }
+    searchTimeout = setTimeout(function() {
+        fetch('/api/products?q=' + encodeURIComponent(q))
+            .then(function(r) { return r.json(); })
+            .then(function(products) {
+                searchResults = products;
+                var list = document.getElementById('product-list');
+                if (!products.length) {
+                    list.innerHTML = '<div style="padding:12px 14px;color:#888;font-size:13px;">No products found</div>';
+                    list.style.display = 'block';
+                    return;
+                }
+                list.innerHTML = products.map(function(p, idx) {
+                    var stockColor = p.stock < 5 ? '#c0392b' : p.stock < 20 ? '#f39c12' : '#27ae60';
+                    return '<div class="product-item" onclick="selectProduct(' + idx + ')">' +
+                        '<div>' +
+                        '<div style="font-size:13px;font-weight:700;color:#1a3c5e;">' + p.name + '</div>' +
+                        '<div style="font-size:11px;color:#888;">HSN: ' + p.hsn + ' | Unit: ' + (p.unit||'Nos') + '</div>' +
+                        '</div>' +
+                        '<div style="text-align:right;">' +
+                        '<div style="font-size:14px;font-weight:800;color:#1a3c5e;">&#8377;' + p.price + '</div>' +
+                        '<div style="font-size:11px;font-weight:600;color:' + stockColor + ';">Stock: ' + p.stock + '</div>' +
+                        '</div>' +
+                        '</div>';
+                }).join('');
+                list.style.display = 'block';
+            });
+    }, 200);
+}
+
+function selectProduct(idx) {
+    var p = searchResults[idx];
+    if (!p) return;
+    selProduct = p;
+    document.getElementById('product-list').style.display = 'none';
+    document.getElementById('product-search').value = p.name;
+    document.getElementById('sel-prod-name').value = p.name;
+    document.getElementById('sel-prod-hsn').value = p.hsn;
+    document.getElementById('sel-prod-unit').value = p.unit || 'Nos';
+
+    // Show quick add box
+    document.getElementById('qa-prod-name').textContent = '📦 ' + p.name;
+    document.getElementById('qa-qty').value = 1;
+    document.getElementById('qa-rate').value = p.price;
+    document.getElementById('qa-disc').value = 0;
+    document.getElementById('qa-gst').value = 18;
+    document.getElementById('qa-stock-info').textContent =
+        'Stock: ' + p.stock + ' ' + (p.unit || 'Nos') + ' available';
+    document.getElementById('quick-add-box').style.display = 'block';
+    calcQA();
+    document.getElementById('qa-qty').focus();
+    document.getElementById('qa-qty').select();
+}
+
+function calcQA() {
+    var qty = parseFloat(document.getElementById('qa-qty').value) || 0;
+    var rate = parseFloat(document.getElementById('qa-rate').value) || 0;
+    var disc = parseFloat(document.getElementById('qa-disc').value) || 0;
+    var amt = round2(qty * rate * (1 - disc/100));
+    document.getElementById('qa-amt').textContent = '₹' + amt.toFixed(2);
+}
+
+function addFromQA() {
+    var name = document.getElementById('sel-prod-name').value;
+    if (!name) { alert('Select a product first!'); return; }
+    var qty = parseFloat(document.getElementById('qa-qty').value) || 1;
+    var rate = parseFloat(document.getElementById('qa-rate').value) || 0;
+    var disc = parseFloat(document.getElementById('qa-disc').value) || 0;
+    var gst = parseFloat(document.getElementById('qa-gst').value) || 18;
+    var hsn = document.getElementById('sel-prod-hsn').value;
+    var unit = document.getElementById('sel-prod-unit').value;
+    var amount = round2(qty * rate * (1 - disc/100));
+
+    var existing = -1;
+    for (var i = 0; i < cart.length; i++) {
+        if (cart[i].name === name) { existing = i; break; }
+    }
+    if (existing >= 0) {
+        cart[existing].qty = round2(cart[existing].qty + qty);
+        cart[existing].amount = round2(cart[existing].qty * rate * (1 - disc/100));
+    } else {
+        cart.push({ name, hsn, unit, qty, rate, discount: disc, gst_rate: gst, amount });
+    }
+
+    closeQA();
+    renderCart();
+    saveDraft();
+}
+
+function closeQA() {
+    document.getElementById('quick-add-box').style.display = 'none';
+    document.getElementById('product-search').value = '';
+    document.getElementById('sel-prod-name').value = '';
+}
+
+function clearSearch() {
+    document.getElementById('product-search').value = '';
+    document.getElementById('product-list').style.display = 'none';
+    closeQA();
+}
+
+// Close search on outside click
+document.addEventListener('click', function(e) {
+    var search = document.getElementById('product-search');
+    var list = document.getElementById('product-list');
+    if (search && list && !search.contains(e.target) && !list.contains(e.target)) {
+        list.style.display = 'none';
+    }
+});
+
+// ===================== CART =====================
+function removeFromCart(i) { cart.splice(i, 1); renderCart(); saveDraft(); }
+
+function round2(n) { return Math.round(n * 100) / 100; }
+
+function renderCart() {
+    var tbody = document.getElementById('cart-body');
+    tbody.innerHTML = cart.map(function(item, i) {
+        return '<tr>' +
+            '<td><b>' + item.name + '</b><br><small style="color:#888;">' + item.unit + '</small></td>' +
+            '<td>' + item.qty + '</td>' +
+            '<td>₹' + item.rate.toFixed(2) + '</td>' +
+            '<td>' + item.discount + '%</td>' +
+            '<td>' + item.gst_rate + '%</td>' +
+            '<td><b>₹' + item.amount.toFixed(2) + '</b></td>' +
+            '<td><button class="btn btn-sm btn-outline-danger" onclick="removeFromCart(' + i + ')" ' +
+            'style="border-radius:6px;padding:2px 8px;">✕</button></td>' +
+            '</tr>';
+    }).join('');
+    document.getElementById('cart-section').style.display = cart.length ? 'block' : 'none';
+    updateTotals();
+}
+
+function updateTotals() {
+    var subtotal = cart.reduce(function(s, i) { return s + i.amount; }, 0);
+    var taxable = round2(subtotal / 1.18);
+    var cgst = round2(taxable * 0.09);
+    var sgst = round2(taxable * 0.09);
+    var paid = parseFloat(document.getElementById('paid-amount').value) || 0;
+    var balance = round2(subtotal - paid);
+    document.getElementById('show-taxable').textContent = '₹' + taxable.toFixed(2);
+    document.getElementById('show-cgst').textContent = '₹' + cgst.toFixed(2);
+    document.getElementById('show-sgst').textContent = '₹' + sgst.toFixed(2);
+    document.getElementById('show-total').textContent = '₹' + subtotal.toFixed(2);
+    document.getElementById('show-balance').textContent = '₹' + balance.toFixed(2);
+}
+
+// ===================== GENERATE =====================
+function generateBill() {
+    var custName = document.getElementById('cust-name').value.trim();
+    if (!custName) { alert('Please enter customer name!'); return; }
+    if (!cart.length) { alert('Cart is empty!'); return; }
+
+    var data = {
+        customer: custName,
+        phone: document.getElementById('cust-phone').value,
+        address: document.getElementById('cust-address').value,
+        customer_gst: document.getElementById('cust-gst').value,
+        items: cart,
+        paid: parseFloat(document.getElementById('paid-amount').value) || 0,
+        bill_type: document.getElementById('bill-type').value,
+        notes: document.getElementById('bill-notes').value,
+        bill_date: document.getElementById('bill-date').value
+    };
+
+    fetch('/generate', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(data)
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(res) {
+        if (res.success) {
+            localStorage.removeItem('billing_draft');
+            document.getElementById('invoice-preview').srcdoc = res.html;
+            document.getElementById('preview-card').style.display = 'block';
+            cart = [];
+            renderCart();
+            alert('✅ Bill Generated: ' + res.invoice_no);
+        }
+    });
+}
+
+function printInvoice() { document.getElementById('invoice-preview').contentWindow.print(); }
+
+function shareWhatsApp() {
+    var phone = document.getElementById('cust-phone').value.replace(/\D/g,'');
+    if (!phone) { alert('Enter phone number first!'); return; }
+    window.open('https://wa.me/91' + phone + '?text=' +
+        encodeURIComponent('Dear Customer,\n\nYour invoice from Thanush Traders is ready.\n\nThank you!'),
+        '_blank');
+}
+
+// ===================== DRAFT SAVE/LOAD =====================
+function saveDraft() {
+    var draft = {
+        name: document.getElementById('cust-name').value,
+        phone: document.getElementById('cust-phone').value,
+        address: document.getElementById('cust-address').value,
+        gst: document.getElementById('cust-gst').value,
+        notes: document.getElementById('bill-notes') ? document.getElementById('bill-notes').value : '',
+        cart: cart
+    };
+    localStorage.setItem('billing_draft', JSON.stringify(draft));
+}
+
+function loadDraft() {
+    var saved = localStorage.getItem('billing_draft');
+    if (!saved) return;
+    try {
+        var draft = JSON.parse(saved);
+        if (draft.name) document.getElementById('cust-name').value = draft.name;
+        if (draft.phone) document.getElementById('cust-phone').value = draft.phone;
+        if (draft.address) document.getElementById('cust-address').value = draft.address;
+        if (draft.gst) document.getElementById('cust-gst').value = draft.gst;
+        if (draft.notes && document.getElementById('bill-notes'))
+            document.getElementById('bill-notes').value = draft.notes;
+        if (draft.cart && draft.cart.length > 0) {
+            cart = draft.cart;
+            renderCart();
+            var alertDiv = document.createElement('div');
+            alertDiv.id = 'draft-alert';
+            alertDiv.innerHTML = '📝 Draft restored! &nbsp;<button onclick="clearDraft()" ' +
+                'style="background:#c0392b;color:white;border:none;border-radius:6px;' +
+                'padding:2px 10px;cursor:pointer;font-size:12px;">Clear</button>';
+            alertDiv.style.cssText = 'background:#d4edda;border:1px solid #b7ebc8;' +
+                'border-radius:10px;padding:10px 14px;font-size:13px;color:#155724;margin-bottom:10px;';
+            var container = document.querySelector('.col-lg-7');
+            if (container) container.prepend(alertDiv);
+        }
+    } catch(e) {
+        localStorage.removeItem('billing_draft');
+    }
+}
+
+function clearDraft() {
+    localStorage.removeItem('billing_draft');
+    location.reload();
+}
+
+// ===================== TABS =====================
+function switchTab(tab) {
+    var isSearch = tab === 'search';
+    document.getElementById('product-search').parentElement.parentElement.style.display = isSearch ? 'block' : 'none';
+    document.getElementById('quick-add-box').style.display = 'none';
+    document.getElementById('manual-box').style.display = isSearch ? 'none' : 'block';
+    document.getElementById('tab-search').style.background = isSearch ? '#1a3c5e' : 'white';
+    document.getElementById('tab-search').style.color = isSearch ? 'white' : '#1a3c5e';
+    document.getElementById('tab-search').style.borderColor = isSearch ? '#1a3c5e' : '#dde3ea';
+    document.getElementById('tab-manual').style.background = !isSearch ? '#e67e22' : 'white';
+    document.getElementById('tab-manual').style.color = !isSearch ? 'white' : '#1a3c5e';
+    document.getElementById('tab-manual').style.borderColor = !isSearch ? '#e67e22' : '#dde3ea';
+    if (!isSearch) document.getElementById('man-name').focus();
+}
+
+// ===================== MANUAL ADD =====================
+function calcMan() {
+    var qty = parseFloat(document.getElementById('man-qty').value) || 0;
+    var rate = parseFloat(document.getElementById('man-rate').value) || 0;
+    var disc = parseFloat(document.getElementById('man-disc').value) || 0;
+    var amt = round2(qty * rate * (1 - disc/100));
+    document.getElementById('man-amt').textContent = '₹' + amt.toFixed(2);
+}
+
+function addManual() {
+    var name = document.getElementById('man-name').value.trim();
+    if (!name) { alert('Enter product name!'); return; }
+    var qty = parseFloat(document.getElementById('man-qty').value) || 1;
+    var rate = parseFloat(document.getElementById('man-rate').value) || 0;
+    var disc = parseFloat(document.getElementById('man-disc').value) || 0;
+    var gst = parseFloat(document.getElementById('man-gst').value) || 18;
+    var hsn = document.getElementById('man-hsn').value || '';
+    var unit = document.getElementById('man-unit').value || 'Nos';
+    var amount = round2(qty * rate * (1 - disc/100));
+
+    var existing = -1;
+    for (var i = 0; i < cart.length; i++) {
+        if (cart[i].name === name) { existing = i; break; }
+    }
+    if (existing >= 0) {
+        cart[existing].qty = round2(cart[existing].qty + qty);
+        cart[existing].amount = round2(cart[existing].qty * rate * (1 - disc/100));
+    } else {
+        cart.push({ name, hsn, unit, qty, rate, discount: disc, gst_rate: gst, amount });
+    }
+
+    document.getElementById('man-name').value = '';
+    document.getElementById('man-hsn').value = '';
+    document.getElementById('man-qty').value = 1;
+    document.getElementById('man-rate').value = '';
+    document.getElementById('man-disc').value = 0;
+    document.getElementById('man-amt').textContent = '₹0.00';
+    document.getElementById('man-name').focus();
+
+    renderCart();
+    saveDraft();
+}
+</script>
+{% endblock %}

@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Thanush Traders{% endblock %}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #1a3c5e;
+            --primary-light: #2a5a8e;
+            --accent: #f0a500;
+            --danger: #c0392b;
+            --success: #27ae60;
+            --bg: #f0f4f8;
+            --sidebar-w: 260px;
+        }
+
+        * { font-family: 'Poppins', sans-serif; }
+        body { background: var(--bg); min-height: 100vh; }
+
+        /* ---- SIDEBAR ---- */
+        .sidebar {
+            position: fixed;
+            top: 0; left: 0;
+            width: var(--sidebar-w);
+            height: 100vh;
+            background: linear-gradient(180deg, var(--primary) 0%, #0d2233 100%);
+            z-index: 1000;
+            overflow-y: auto;
+            transition: transform 0.3s ease;
+        }
+
+        .sidebar-brand {
+            padding: 20px 20px 16px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .sidebar-brand .shop-name {
+            font-size: 16px;
+            font-weight: 700;
+            color: white;
+            line-height: 1.2;
+        }
+
+        .sidebar-brand .shop-sub {
+            font-size: 11px;
+            color: rgba(255,255,255,0.5);
+            margin-top: 2px;
+        }
+
+        .sidebar-nav { padding: 12px 0; }
+
+        .nav-section {
+            font-size: 9px;
+            font-weight: 700;
+            color: rgba(255,255,255,0.35);
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            padding: 12px 20px 6px;
+        }
+
+        .nav-link-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 20px;
+            color: rgba(255,255,255,0.7) !important;
+            text-decoration: none;
+            font-size: 13px;
+            font-weight: 500;
+            border-left: 3px solid transparent;
+            transition: all 0.2s ease;
+        }
+
+        .nav-link-item:hover, .nav-link-item.active {
+            background: rgba(255,255,255,0.08);
+            color: white !important;
+            border-left-color: var(--accent);
+        }
+
+        .nav-link-item i { width: 18px; text-align: center; font-size: 14px; }
+
+        .nav-link-item .badge {
+            margin-left: auto;
+            font-size: 10px;
+            padding: 2px 7px;
+        }
+
+        /* ---- MAIN CONTENT ---- */
+        .main-content {
+            margin-left: var(--sidebar-w);
+            min-height: 100vh;
+            transition: margin 0.3s ease;
+        }
+
+        /* ---- TOPBAR ---- */
+        .topbar {
+            background: white;
+            padding: 12px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .topbar-title {
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--primary);
+        }
+
+        .topbar-user {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .user-avatar {
+            width: 36px;
+            height: 36px;
+            background: var(--primary);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: 700;
+            font-size: 14px;
+        }
+
+        /* ---- PAGE CONTENT ---- */
+        .page-content { padding: 24px; }
+
+        /* ---- CARDS ---- */
+        .stat-card {
+            background: white;
+            border-radius: 14px;
+            padding: 20px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+            border-left: 4px solid var(--primary);
+            transition: transform 0.2s;
+        }
+
+        .stat-card:hover { transform: translateY(-2px); }
+        .stat-card.accent { border-left-color: var(--accent); }
+        .stat-card.success { border-left-color: var(--success); }
+        .stat-card.danger { border-left-color: var(--danger); }
+
+        .stat-value {
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--primary);
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: #888;
+            margin-top: 2px;
+        }
+
+        /* ---- TABLES ---- */
+        .table-card {
+            background: white;
+            border-radius: 14px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+            overflow: hidden;
+        }
+
+        .table-card .table { margin: 0; }
+        .table-card .table th {
+            background: var(--primary);
+            color: white;
+            font-size: 12px;
+            font-weight: 600;
+            padding: 12px 16px;
+            border: none;
+        }
+        .table-card .table td {
+            padding: 10px 16px;
+            font-size: 13px;
+            vertical-align: middle;
+            border-color: #f0f0f0;
+        }
+        .table-card .table tbody tr:hover { background: #f8fafc; }
+
+        /* ---- FORMS ---- */
+        .form-card {
+            background: white;
+            border-radius: 14px;
+            padding: 24px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+        }
+
+        .form-control, .form-select {
+            border-radius: 8px !important;
+            border: 1.5px solid #dde3ea !important;
+            font-size: 13px !important;
+            padding: 8px 12px !important;
+        }
+
+        .form-control:focus, .form-select:focus {
+            border-color: var(--primary) !important;
+            box-shadow: 0 0 0 3px rgba(26,60,94,0.1) !important;
+        }
+
+        .btn-primary {
+            background: var(--primary) !important;
+            border-color: var(--primary) !important;
+            border-radius: 8px !important;
+            font-weight: 600 !important;
+            font-size: 13px !important;
+        }
+
+        .btn-primary:hover {
+            background: var(--primary-light) !important;
+            transform: translateY(-1px);
+        }
+
+        .section-header {
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--primary);
+            border-left: 4px solid var(--primary);
+            padding-left: 10px;
+            margin-bottom: 16px;
+        }
+
+        /* ---- ALERTS ---- */
+        .low-stock-badge {
+            background: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffc107;
+            border-radius: 6px;
+            padding: 4px 10px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        /* ---- MOBILE ---- */
+        .hamburger {
+            display: none;
+            background: none;
+            border: none;
+            font-size: 22px;
+            color: var(--primary);
+            cursor: pointer;
+        }
+
+        @media (max-width: 768px) {
+            .sidebar { transform: translateX(-100%); }
+            .sidebar.open { transform: translateX(0); }
+            .main-content { margin-left: 0; }
+            .hamburger { display: block; }
+            .stat-value { font-size: 18px; }
+            .page-content { padding: 14px; }
+        }
+
+        /* ---- LOW STOCK ALERT ---- */
+        .alert-stock {
+            background: #fff3cd;
+            border: 1px solid #ffc107;
+            border-radius: 10px;
+            padding: 10px 16px;
+            font-size: 12px;
+            color: #856404;
+        }
+    </style>
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<div class="sidebar" id="sidebar">
+    <div class="sidebar-brand">
+        <div class="d-flex align-items-center gap-2">
+            <i class="fas fa-store" style="color: var(--accent); font-size:20px;"></i>
+            <div>
+                <div class="shop-name">Thanush Traders</div>
+                <div class="shop-sub">Billing System</div>
+            </div>
+        </div>
+    </div>
+
+    <nav class="sidebar-nav">
+        <div class="nav-section">Main</div>
+        <a href="{{ url_for('main.dashboard') }}" class="nav-link-item {% if request.endpoint == 'main.dashboard' %}active{% endif %}">
+            <i class="fas fa-chart-pie"></i> Dashboard
+        </a>
+
+        <div class="nav-section">Billing</div>
+        <a href="{{ url_for('billing.new_bill') }}" class="nav-link-item {% if request.endpoint == 'billing.new_bill' %}active{% endif %}">
+            <i class="fas fa-file-invoice"></i> New Bill
+        </a>
+        <a href="{{ url_for('tmt.tmt_bill') }}" class="nav-link-item {% if request.endpoint == 'tmt.tmt_bill' %}active{% endif %}">
+            <i class="fas fa-industry"></i> TMT Bars
+        </a>
+        <a href="{{ url_for('tmt.tmt_brands') }}" class="nav-link-item {% if request.endpoint == 'tmt.tmt_brands' %}active{% endif %}">
+            <i class="fas fa-tags"></i> TMT Brands
+        </a>
+        <a href="{{ url_for('godown.godown_bill') }}" class="nav-link-item {% if request.endpoint == 'godown.godown_bill' %}active{% endif %}">
+            <i class="fas fa-warehouse"></i> Godown Bill
+        </a>
+        <a href="{{ url_for('pending.pending_list') }}" class="nav-link-item {% if request.endpoint == 'pending.pending_list' %}active{% endif %}">
+            <i class="fas fa-clock"></i> Pending Payments
+        </a>
+        <a href="{{ url_for('tractor.tractor_bill') }}" class="nav-link-item {% if request.endpoint == 'tractor.tractor_bill' %}active{% endif %}">
+            <i class="fas fa-truck"></i> Tractor Bill
+        </a>
+        <a href="{{ url_for('estimator.estimator_page') }}" class="nav-link-item {% if request.endpoint == 'estimator.estimator_page' %}active{% endif %}">
+            <i class="fas fa-calculator"></i> Steel Estimator
+        </a>
+        <a href="{{ url_for('mini_bill.mini_bill_page') }}" class="nav-link-item {% if request.endpoint == 'mini_bill.mini_bill_page' %}active{% endif %}">
+            <i class="fas fa-receipt"></i> Mini Bill
+        </a>
+        <a href="{{ url_for('tractor_maint.maintenance_page') }}"class="nav-link-item {% if request.endpoint == 'tractor_maint.maintenance_page' %}active{% endif %}">
+            <i class="fas fa-tools"></i> Tractor Maintenance
+        </a>
+
+        <div class="nav-section">Records</div>
+        <a href="{{ url_for('main.invoices') }}" class="nav-link-item {% if request.endpoint == 'main.invoices' %}active{% endif %}">
+            <i class="fas fa-receipt"></i> Invoice History
+        </a>
+        <a href="{{ url_for('main.products') }}" class="nav-link-item {% if request.endpoint == 'main.products' %}active{% endif %}">
+            <i class="fas fa-box"></i> Products
+        </a>
+        <a href="{{ url_for('main.customers') }}" class="nav-link-item {% if request.endpoint == 'main.customers' %}active{% endif %}">
+            <i class="fas fa-users"></i> Customers
+        </a>
+
+        <div class="nav-section">Reports</div>
+        <a href="{{ url_for('main.reports') }}" class="nav-link-item {% if request.endpoint == 'main.reports' %}active{% endif %}">
+            <i class="fas fa-chart-bar"></i> Sales Report
+        </a>
+
+        {% if session.get('role') == 'admin' %}
+        <div class="nav-section">Admin</div>
+        <a href="{{ url_for('main.admin_users') }}" class="nav-link-item {% if request.endpoint == 'main.admin_users' %}active{% endif %}">
+            <i class="fas fa-user-cog"></i> User Management
+        </a>
+        {% endif %}
+
+        <div class="nav-section">Account</div>
+        <a href="{{ url_for('auth.logout') }}" class="nav-link-item">
+            <i class="fas fa-sign-out-alt"></i> Logout
+        </a>
+    </nav>
+</div>
+
+<!-- MAIN CONTENT -->
+<div class="main-content">
+    <!-- TOPBAR -->
+    <div class="topbar">
+        <div class="d-flex align-items-center gap-3">
+            <button class="hamburger" onclick="toggleSidebar()">
+                <i class="fas fa-bars"></i>
+            </button>
+            <div class="topbar-title">{% block page_title %}Dashboard{% endblock %}</div>
+        </div>
+        <div class="topbar-user">
+            {% if low_stock_count is defined and low_stock_count > 0 %}
+            <span class="low-stock-badge">
+                <i class="fas fa-exclamation-triangle"></i> {{ low_stock_count }} Low Stock
+            </span>
+            {% endif %}
+            <div class="user-avatar">{{ session.get('user', 'U')[0].upper() }}</div>
+            <div>
+                <div style="font-size:13px;font-weight:600;">{{ session.get('user', '') }}</div>
+                <div style="font-size:10px;color:#888;">{{ session.get('role', '').title() }}</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- FLASH MESSAGES -->
+    <div class="px-4 pt-3">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        {% for cat, msg in messages %}
+        <div class="alert alert-{{ cat }} alert-dismissible fade show" role="alert" style="border-radius:10px;font-size:13px;">
+            {{ msg }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        {% endfor %}
+        {% endif %}
+        {% endwith %}
+    </div>
+
+    <!-- PAGE CONTENT -->
+    <div class="page-content">
+        {% block content %}{% endblock %}
+    </div>
+</div>
+
+<!-- Sidebar overlay for mobile -->
+<div id="overlay" onclick="toggleSidebar()" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.5);z-index:999;"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+function toggleSidebar() {
+    const sidebar = document.getElementById('sidebar');
+    const overlay = document.getElementById('overlay');
+    sidebar.classList.toggle('open');
+    overlay.style.display = sidebar.classList.contains('open') ? 'block' : 'none';
+}
+</script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

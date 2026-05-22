@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+{% block title %}TMT Brand Management{% endblock %}
+{% block page_title %}🏭 TMT Brand Management{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+
+<!-- ADD BRAND -->
+<div class="col-md-4">
+    <div class="form-card">
+        <div class="section-header">➕ Add Brand / MM</div>
+        <form method="POST" action="{{ url_for('tmt.add_tmt_brand') }}">
+            <div class="mb-2">
+                <label class="form-label" style="font-size:12px;font-weight:600;">Brand Name</label>
+                <input type="text" name="brand" class="form-control" placeholder="e.g. Aiswariyam, TATA, JSW" required>
+            </div>
+            <div class="mb-2">
+                <label class="form-label" style="font-size:12px;font-weight:600;">MM Size</label>
+                <select name="mm" class="form-select">
+                    {% for mm in std_weights.keys() %}
+                    <option>{{ mm }}</option>
+                    {% endfor %}
+                    <option value="20mm">20mm</option>
+                    <option value="25mm">25mm</option>
+                </select>
+            </div>
+            <div class="mb-2">
+                <label class="form-label" style="font-size:12px;font-weight:600;">HSN Code</label>
+                <input type="text" name="hsn" class="form-control"
+                       placeholder="e.g. 72141000" value="72141000">
+                <div style="font-size:10px;color:#888;margin-top:3px;">
+                    TMT Steel Bars — Default HSN: 72141000
+                </div>
+            </div>
+            <div class="mb-2">
+                <label class="form-label" style="font-size:12px;font-weight:600;">Rate Type</label>
+                <select name="rate_type" class="form-select" id="rate-type-sel" onchange="toggleRateHelp()">
+                    <option value="weight_based">⚖️ Weight Based (₹/kg)</option>
+                    <option value="piece_based">📦 Piece Based (₹/piece)</option>
+                </select>
+                <div id="rate-help" style="font-size:11px;color:#888;margin-top:4px;">
+                    Rate per kg — Amount = Total Weight × Rate
+                </div>
+            </div>
+            <div class="mb-3">
+                <label class="form-label" style="font-size:12px;font-weight:600;">Rate (₹)</label>
+                <input type="number" name="rate" class="form-control" placeholder="e.g. 65" step="0.5" required>
+            </div>
+            <button type="submit" class="btn btn-primary w-100">✅ Add Brand</button>
+        </form>
+    </div>
+
+    <!-- BULK UPDATE -->
+    <div class="form-card mt-3">
+        <div class="section-header">⚡ Bulk Rate Update</div>
+        <p style="font-size:12px;color:#888;">Update all MM sizes of a brand at once</p>
+        <form method="POST" action="{{ url_for('tmt.bulk_update_rates') }}">
+            <div class="mb-2">
+                <label class="form-label" style="font-size:12px;font-weight:600;">Select Brand</label>
+                <select name="brand" class="form-select">
+                    {% set brands_seen = [] %}
+                    {% for b in brands %}
+                        {% if b['brand'] not in brands_seen %}
+                        <option>{{ b['brand'] }}</option>
+                        {% set _ = brands_seen.append(b['brand']) %}
+                        {% endif %}
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="mb-3">
+                <label class="form-label" style="font-size:12px;font-weight:600;">New Rate (₹)</label>
+                <input type="number" name="bulk_rate" class="form-control"
+                       placeholder="New rate for all MM" step="0.5" required>
+            </div>
+            <button type="submit" class="btn btn-primary w-100">
+                <i class="fas fa-sync me-2"></i>Update All MM
+            </button>
+        </form>
+    </div>
+</div>
+
+<!-- BRANDS LIST -->
+<div class="col-md-8">
+    <div class="table-card mb-3">
+        <div class="p-3 border-bottom d-flex justify-content-between">
+            <span style="font-weight:700;color:#1a3c5e;font-size:14px;">
+                🏭 Brands & Rates ({{ brands|length }})
+            </span>
+        </div>
+        <div class="table-responsive">
+        <table class="table table-hover">
+            <thead><tr>
+                <th>Brand</th><th>MM</th><th>HSN</th><th>Type</th>
+                <th>Current Rate</th><th>Last Updated</th><th>Update</th><th>Del</th>
+            </tr></thead>
+            <tbody>
+            {% set prev_brand = '' %}
+            {% for b in brands %}
+            <tr {% if b['brand'] != prev_brand %}style="border-top:2px solid #1a3c5e;"{% endif %}>
+                <td>
+                    {% if b['brand'] != prev_brand %}
+                    <b style="color:#1a3c5e;">{{ b['brand'] }}</b>
+                    {% endif %}
+                </td>
+                <td><span style="font-weight:700;font-size:14px;color:#b8360a;">{{ b['mm'] }}</span></td>
+                <td>
+                    <span style="font-size:11px;color:#666;font-family:monospace;">
+                        {{ b['hsn'] or '72141000' }}
+                    </span>
+                </td>
+                <td>
+                    <span class="badge {% if b['rate_type']=='weight_based' %}bg-primary{% else %}bg-warning text-dark{% endif %}"
+                          style="font-size:10px;">
+                        {% if b['rate_type']=='weight_based' %}⚖️ /kg{% else %}📦 /pc{% endif %}
+                    </span>
+                </td>
+                <td>
+                    <span style="font-size:15px;font-weight:700;color:#27ae60;">₹{{ b['rate'] }}</span>
+                    <span style="font-size:10px;color:#888;">
+                        {% if b['rate_type']=='weight_based' %}/kg{% else %}/pc{% endif %}
+                    </span>
+                </td>
+                <td style="font-size:11px;color:#888;">{{ b['updated_at'] or '—' }}</td>
+                <td>
+                    <form method="POST" action="{{ url_for('tmt.update_tmt_rate') }}"
+                          class="d-flex gap-1">
+                        <input type="hidden" name="id" value="{{ b['id'] }}">
+                        <input type="number" name="rate" class="form-control form-control-sm"
+                               value="{{ b['rate'] }}" step="0.5"
+                               style="width:80px;border-radius:6px;">
+                        <button type="submit" class="btn btn-sm btn-primary"
+                                style="border-radius:6px;">✓</button>
+                    </form>
+                </td>
+                <td>
+                    {% if session.get('role') == 'admin' %}
+                    <a href="{{ url_for('tmt.delete_tmt_brand', bid=b['id']) }}"
+                       class="btn btn-sm btn-outline-danger"
+                       style="border-radius:6px;"
+                       onclick="return confirm('Delete?')">
+                        <i class="fas fa-trash"></i>
+                    </a>
+                    {% endif %}
+                </td>
+            </tr>
+            {% set prev_brand = b['brand'] %}
+            {% else %}
+            <tr><td colspan="8" class="text-center text-muted py-4">No brands yet.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+    </div>
+
+    <!-- PRICE HISTORY -->
+    <div class="table-card">
+        <div class="p-3 border-bottom">
+            <span style="font-weight:700;color:#1a3c5e;font-size:14px;">📈 Price Change History</span>
+        </div>
+        <div class="table-responsive" style="max-height:300px;overflow-y:auto;">
+        <table class="table table-hover" style="font-size:12px;">
+            <thead><tr>
+                <th>Brand</th><th>MM</th><th>Old Rate</th>
+                <th>New Rate</th><th>Changed By</th><th>Time</th>
+            </tr></thead>
+            <tbody>
+            {% for h in history %}
+            <tr>
+                <td><b>{{ h['brand'] }}</b></td>
+                <td style="color:#b8360a;font-weight:700;">{{ h['mm'] }}</td>
+                <td style="color:#c0392b;">₹{{ h['old_rate'] }}</td>
+                <td style="color:#27ae60;font-weight:700;">₹{{ h['new_rate'] }}</td>
+                <td>{{ h['changed_by'] }}</td>
+                <td style="color:#888;">{{ h['changed_at'] }}</td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="6" class="text-center text-muted py-3">No price changes yet.</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+    </div>
+</div>
+</div>
+
+<script>
+function toggleRateHelp() {
+    const rt = document.getElementById('rate-type-sel').value;
+    document.getElementById('rate-help').textContent = rt === 'weight_based'
+        ? 'Rate per kg — Amount = Total Weight × Rate'
+        : 'Rate per piece — Amount = Pieces × Rate';
+}
+</script>
+{% endblock %}

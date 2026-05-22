@@ -1,0 +1,433 @@
+{% extends "base.html" %}
+{% block title %}TMT Bars{% endblock %}
+{% block page_title %}⚙️ TMT Bars Bill{% endblock %}
+
+{% block extra_css %}
+<style>
+.brand-btn { border-radius:8px;font-size:13px;font-weight:600;padding:8px 16px;border:2px solid #dde3ea;background:white;cursor:pointer;transition:all 0.2s; }
+.brand-btn.active { background:#1a3c5e;color:white;border-color:#1a3c5e; }
+.brand-btn.tata.active { background:#003399;border-color:#003399; }
+.mm-btn { border-radius:8px;font-size:13px;font-weight:700;padding:8px 14px;border:2px solid #dde3ea;background:white;cursor:pointer;transition:all 0.2s;min-width:58px; }
+.mm-btn.active { background:#b8360a;color:white;border-color:#b8360a; }
+.rate-badge { background:#fff3e0;color:#b8360a;border-radius:6px;padding:4px 12px;font-size:12px;font-weight:700; }
+.wf { display:none; }
+.wf.show { display:block; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<div class="alert-stock mb-3" style="background:#e8f4fd;border-color:#90cdf4;color:#1a3c5e;">
+    <i class="fas fa-tags me-2"></i><b>Current Rates:</b>
+    {% for brand, items in brands.items() %}
+    <span class="me-3"><b>{{ brand }}:</b>
+    {% for item in items[:2] %}{{ item.mm }}={% if item.rate_type=='weight_based' %}₹{{ item.rate }}/kg{% else %}₹{{ item.rate }}/pc{% endif %} {% endfor %}...
+    </span>
+    {% endfor %}
+    <a href="{{ url_for('tmt.tmt_brands') }}" style="font-size:12px;color:#1a3c5e;font-weight:700;">Update Prices →</a>
+</div>
+
+<div class="row g-3">
+<div class="col-lg-7">
+
+<!-- CUSTOMER -->
+<div class="form-card mb-3">
+    <div class="section-header">👤 Customer</div>
+    <div class="row g-2">
+        <div class="col-md-6">
+            <select class="form-select" id="tc-sel" onchange="fillTC()">
+                <option value="">➕ New Customer</option>
+                {% for c in customers %}
+                <option value="{{ c['id'] }}" data-name="{{ c['name'] }}" data-phone="{{ c['phone'] }}" data-address="{{ c['address'] or '' }}" data-gst="{{ c['gst_no'] or '' }}">{{ c['name'] }} — {{ c['phone'] }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-6"><input type="text" class="form-control" id="tc-name" placeholder="Customer Name *"></div>
+        <div class="col-md-6"><input type="text" class="form-control" id="tc-phone" placeholder="Phone *"></div>
+        <div class="col-md-6"><input type="text" class="form-control" id="tc-gst" placeholder="GST (optional)"></div>
+        <div class="col-12"><textarea class="form-control" id="tc-addr" rows="2" placeholder="Address"></textarea></div>
+        <div class="col-md-6"><label class="form-label" style="font-size:12px;font-weight:600;">📅 Bill Date</label><input type="date" class="form-control" id="tc-date"></div>
+    </div>
+</div>
+
+<!-- ADD ITEM -->
+<div class="form-card mb-3">
+    <div class="section-header">⚙️ Add TMT Item</div>
+
+    <!-- Brand -->
+    <div class="mb-3">
+        <div style="font-size:12px;font-weight:600;color:#555;margin-bottom:8px;">① Select Brand</div>
+        <div class="d-flex flex-wrap gap-2">
+            {% for brand in brands.keys() %}
+            <button class="brand-btn {% if 'TATA' in brand %}tata{% endif %}"
+                    onclick="selBrand('{{ brand }}')"
+                    id="bb-{{ brand|replace(' ','_') }}">{{ brand }}</button>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- MM -->
+    <div class="mb-3" id="mm-sec" style="display:none;">
+        <div style="font-size:12px;font-weight:600;color:#555;margin-bottom:8px;">② Select MM Size</div>
+        <div class="d-flex flex-wrap gap-2" id="mm-btns"></div>
+        <div class="mt-2" id="rate-disp"></div>
+    </div>
+
+    <!-- Details -->
+    <div id="item-form" style="display:none;">
+        <div style="font-size:12px;font-weight:600;color:#555;margin-bottom:8px;">③ Enter Details</div>
+        <div class="row g-2">
+            <div class="col-6 col-md-3">
+                <label class="form-label" style="font-size:11px;font-weight:600;">Pieces</label>
+                <input type="number" class="form-control" id="t-pcs" value="1" min="1" oninput="calcAmt()">
+            </div>
+            <div class="col-6 col-md-3 wf" id="f-wpc">
+                <label class="form-label" style="font-size:11px;font-weight:600;">Wt/Pc (kg)</label>
+                <input type="number" class="form-control" id="t-wpc" step="0.01" oninput="calcAmt()">
+            </div>
+            <div class="col-6 col-md-3 wf" id="f-rkg">
+                <label class="form-label" style="font-size:11px;font-weight:600;">Rate/Kg (₹)</label>
+                <input type="number" class="form-control" id="t-rkg" step="0.5" oninput="calcAmt()">
+            </div>
+            <div class="col-6 col-md-3 wf" id="f-rpc">
+                <label class="form-label" style="font-size:11px;font-weight:600;">Rate/Piece (₹)</label>
+                <input type="number" class="form-control" id="t-rpc" step="1" oninput="calcAmt()">
+            </div>
+        </div>
+        <div class="row g-2 mt-2">
+            <div class="col-4">
+                <div class="stat-card text-center" style="padding:10px!important;">
+                    <div style="font-size:10px;color:#888;">Total Weight</div>
+                    <div style="font-size:14px;font-weight:700;color:#b8360a;" id="s-tw">—</div>
+                </div>
+            </div>
+            <div class="col-4">
+                <div class="stat-card text-center" style="padding:10px!important;">
+                    <div style="font-size:10px;color:#888;">Rate</div>
+                    <div style="font-size:14px;font-weight:700;color:#1a3c5e;" id="s-rate">—</div>
+                </div>
+            </div>
+            <div class="col-4">
+                <div class="stat-card success text-center" style="padding:10px!important;">
+                    <div style="font-size:10px;color:#888;">Amount</div>
+                    <div style="font-size:14px;font-weight:700;color:#27ae60;" id="s-amt">₹0</div>
+                </div>
+            </div>
+        </div>
+        <button class="btn btn-primary w-100 mt-3" onclick="addItem()">
+            <i class="fas fa-plus me-2"></i>Add to Cart
+        </button>
+    </div>
+</div>
+
+<!-- CART -->
+<div class="form-card mb-3" id="tmt-cart" style="display:none;">
+    <div class="section-header">🛒 Cart</div>
+    <div class="table-responsive">
+        <table class="table" style="font-size:12px;">
+            <thead style="background:#1a3c5e;color:white;">
+                <tr><th>Brand</th><th>MM</th><th>HSN</th><th>Pcs</th><th>Wt/Pc</th><th>Total Wt</th><th>Rate</th><th>Amount</th><th></th></tr>
+            </thead>
+            <tbody id="tmt-tbody"></tbody>
+        </table>
+    </div>
+    <div class="row g-2 mt-1">
+        <div class="col-md-6">
+            <label class="form-label" style="font-size:12px;font-weight:600;">💳 Paid (₹)</label>
+            <input type="number" class="form-control" id="t-paid" value="0" oninput="updTotals()">
+        </div>
+        <div class="col-12">
+            <textarea class="form-control" id="t-notes" rows="2" placeholder="Notes..."></textarea>
+        </div>
+    </div>
+    <div class="mt-3 p-3" style="background:#f4f7fb;border-radius:10px;">
+        <div class="d-flex justify-content-between" style="font-size:13px;"><span>📦 Total Weight</span><span id="s-tot-tw" style="font-weight:700;color:#b8360a;">0 kg</span></div>
+        <div class="d-flex justify-content-between" style="font-size:13px;"><span>Taxable</span><span id="s-tax">₹0.00</span></div>
+        <div class="d-flex justify-content-between" style="font-size:13px;"><span>CGST+SGST</span><span id="s-gst">₹0.00</span></div>
+        <hr style="margin:6px 0;">
+        <div class="d-flex justify-content-between" style="font-size:15px;font-weight:700;color:#1a3c5e;"><span>Grand Total</span><span id="s-total">₹0.00</span></div>
+        <div class="d-flex justify-content-between" style="font-size:13px;"><span>Balance</span><span id="s-bal" style="color:#c0392b;font-weight:600;">₹0.00</span></div>
+    </div>
+    <div class="d-flex gap-2 mt-3">
+        <button class="btn btn-outline-danger w-50" onclick="clearCart()" style="border-radius:8px;"><i class="fas fa-trash me-1"></i>Clear</button>
+        <button class="btn w-50" style="background:#b8360a;color:white;border-radius:8px;font-weight:600;" onclick="genBill()">
+            <i class="fas fa-file-invoice me-2"></i>Generate Bill
+        </button>
+    </div>
+</div>
+</div>
+
+<!-- RIGHT -->
+<div class="col-lg-5">
+    <div class="form-card" id="tmt-prev-card" style="display:none;">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div class="section-header mb-0">👁️ Preview</div>
+            <div class="d-flex gap-2">
+                <button class="btn btn-sm" style="background:#b8360a;color:white;border-radius:8px;" onclick="printBill()"><i class="fas fa-print me-1"></i>Print</button>
+                <button class="btn btn-sm" style="background:#25D366;color:white;border-radius:8px;" onclick="shareWA()"><i class="fab fa-whatsapp me-1"></i>WA</button>
+            </div>
+        </div>
+        <iframe id="tmt-prev-frame" style="width:100%;height:700px;border:none;border-radius:10px;"></iframe>
+    </div>
+
+    <div class="form-card mt-3">
+        <div class="section-header">💰 Quick Rate Update</div>
+        <p style="font-size:12px;color:#888;">Update all MM rates for a brand at once</p>
+        <form method="POST" action="{{ url_for('tmt.bulk_update_rates') }}">
+            <div class="row g-2">
+                <div class="col-md-5">
+                    <select name="brand" class="form-select">
+                        {% for brand in brands.keys() %}<option>{{ brand }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <input type="number" name="bulk_rate" class="form-control" placeholder="New Rate ₹" step="0.5" required>
+                </div>
+                <div class="col-md-3">
+                    <button type="submit" class="btn btn-primary w-100">Update</button>
+                </div>
+            </div>
+        </form>
+        <div class="mt-2 text-end">
+            <a href="{{ url_for('tmt.tmt_brands') }}" style="font-size:12px;color:#1a3c5e;font-weight:700;">
+                <i class="fas fa-cog me-1"></i>Full Brand Management →
+            </a>
+        </div>
+    </div>
+</div>
+</div>
+
+<script>
+const BD = {{ brands | tojson }};
+const SW = {{ std_weights | tojson }};
+let sBrand=null, sMM=null, sRType=null, sRate=0, sHSN='', cart=[];
+
+function selBrand(b) {
+    sBrand=b; sMM=null; sRType=null; sHSN='';
+    document.querySelectorAll('.brand-btn').forEach(x=>x.classList.remove('active'));
+    document.getElementById('bb-'+b.replace(/ /g,'_')).classList.add('active');
+    const items = BD[b]||[];
+    document.getElementById('mm-btns').innerHTML = items.map(i=>
+        `<button class="mm-btn" onclick="selMM('${i.mm}','${i.rate_type}',${i.rate},'${i.hsn||'72141000'}')" id="bm-${i.mm}">${i.mm}</button>`
+    ).join('');
+    document.getElementById('mm-sec').style.display='block';
+    document.getElementById('item-form').style.display='none';
+    document.getElementById('rate-disp').innerHTML='';
+}
+
+function selMM(mm, rt, rate, hsn) {
+    sMM=mm; sRType=rt; sRate=rate; sHSN=hsn||'72141000';
+    document.querySelectorAll('.mm-btn').forEach(x=>x.classList.remove('active'));
+    document.getElementById('bm-'+mm).classList.add('active');
+    const lbl = rt==='weight_based'?`₹${rate}/kg — Weight Based`:`₹${rate}/piece — Piece Based`;
+    document.getElementById('rate-disp').innerHTML=`<span class="rate-badge"><i class="fas fa-tag me-1"></i>${sBrand} ${mm} — ${lbl} | HSN: ${sHSN}</span>`;
+    document.getElementById('item-form').style.display='block';
+    document.getElementById('t-pcs').value = 1;
+    if(rt==='weight_based') {
+        document.getElementById('f-wpc').classList.add('show');
+        document.getElementById('f-rkg').classList.add('show');
+        document.getElementById('f-rpc').classList.remove('show');
+        document.getElementById('t-wpc').value = (SW && SW[mm]) ? SW[mm] : '';
+        document.getElementById('t-rkg').value = rate;
+    } else {
+        document.getElementById('f-wpc').classList.remove('show');
+        document.getElementById('f-rkg').classList.remove('show');
+        document.getElementById('f-rpc').classList.add('show');
+        document.getElementById('t-rpc').value = rate;
+    }
+    calcAmt();
+}
+
+function r2(n){return Math.round(n*100)/100;}
+
+function calcAmt() {
+    if(!sRType) return;
+    const pcs = parseFloat(document.getElementById('t-pcs').value)||0;
+    if(sRType==='weight_based') {
+        const wpc = parseFloat(document.getElementById('t-wpc').value)||0;
+        const rkg = parseFloat(document.getElementById('t-rkg').value)||0;
+        const tw  = r2(pcs*wpc);
+        document.getElementById('s-tw').textContent   = tw+' kg';
+        document.getElementById('s-rate').textContent = '₹'+rkg+'/kg';
+        document.getElementById('s-amt').textContent  = '₹'+r2(tw*rkg).toFixed(2);
+    } else {
+        const rpc = parseFloat(document.getElementById('t-rpc').value)||0;
+        document.getElementById('s-tw').textContent   = '—';
+        document.getElementById('s-rate').textContent = '₹'+rpc+'/pc';
+        document.getElementById('s-amt').textContent  = '₹'+r2(pcs*rpc).toFixed(2);
+    }
+}
+
+function addItem() {
+    if(!sBrand||!sMM){alert('Select brand and MM!');return;}
+    const pcs = parseFloat(document.getElementById('t-pcs').value)||1;
+    if(pcs<=0){alert('Pieces must be > 0!');return;}
+    let item = {brand:sBrand, mm:sMM, pcs, rate_type:sRType, hsn:sHSN};
+    if(sRType==='weight_based') {
+        const wpc = parseFloat(document.getElementById('t-wpc').value)||0;
+        const rkg = parseFloat(document.getElementById('t-rkg').value)||0;
+        if(wpc<=0){alert('Enter weight per piece!');return;}
+        if(rkg<=0){alert('Enter rate per kg!');return;}
+        const tw = r2(pcs*wpc);
+        item.weight_per_pc=wpc; item.total_weight=tw; item.rate_kg=rkg; item.rate_pc=0;
+        item.amount = r2(tw*rkg);
+    } else {
+        const rpc = parseFloat(document.getElementById('t-rpc').value)||0;
+        if(rpc<=0){alert('Enter rate per piece!');return;}
+        item.weight_per_pc=0; item.total_weight=0; item.rate_kg=0; item.rate_pc=rpc;
+        item.amount = r2(pcs*rpc);
+    }
+    cart.push(item);
+    renderCart();
+    document.getElementById('t-pcs').value = 1;
+    calcAmt();
+}
+
+function removeItem(i){cart.splice(i,1);renderCart();}
+function clearCart(){cart=[];renderCart();}
+
+function renderCart() {
+    document.getElementById('tmt-tbody').innerHTML = cart.map((item,i)=>`
+        <tr>
+            <td><b>${item.brand}</b></td>
+            <td><b style="color:#b8360a;">${item.mm}</b></td>
+            <td style="font-size:11px;color:#666;">${item.hsn||'72141000'}</td>
+            <td>${item.pcs}</td>
+            <td>${item.weight_per_pc>0 ? item.weight_per_pc+' kg' : '—'}</td>
+            <td>${item.total_weight>0 ? item.total_weight+' kg' : '—'}</td>
+            <td>${item.rate_type==='weight_based' ? '₹'+item.rate_kg+'/kg' : '₹'+item.rate_pc+'/pc'}</td>
+            <td><b>₹${item.amount.toFixed(2)}</b></td>
+            <td><button class="btn btn-sm btn-outline-danger" onclick="removeItem(${i})" style="border-radius:6px;padding:2px 8px;">✕</button></td>
+        </tr>`).join('');
+    document.getElementById('tmt-cart').style.display = cart.length ? 'block' : 'none';
+    updTotals();
+}
+
+function updTotals() {
+    const tw    = cart.reduce((s,i)=>s+(i.total_weight||0), 0);
+    const total = cart.reduce((s,i)=>s+i.amount, 0);
+    const tax   = r2(total/1.18);
+    const gst   = r2(tax*0.18);
+    const paid  = parseFloat(document.getElementById('t-paid').value)||0;
+    const bal   = r2(total-paid);
+    document.getElementById('s-tot-tw').textContent = r2(tw)+' kg';
+    document.getElementById('s-tax').textContent    = '₹'+tax.toFixed(2);
+    document.getElementById('s-gst').textContent    = '₹'+gst.toFixed(2);
+    document.getElementById('s-total').textContent  = '₹'+total.toFixed(2);
+    document.getElementById('s-bal').textContent    = '₹'+bal.toFixed(2);
+}
+
+function fillTC() {
+    const sel = document.getElementById('tc-sel');
+    const opt = sel.options[sel.selectedIndex];
+    if(opt.value) {
+        document.getElementById('tc-name').value  = opt.dataset.name;
+        document.getElementById('tc-phone').value = opt.dataset.phone;
+        document.getElementById('tc-addr').value  = opt.dataset.address;
+        document.getElementById('tc-gst').value   = opt.dataset.gst;
+    } else {
+        ['tc-name','tc-phone','tc-addr','tc-gst'].forEach(id=>document.getElementById(id).value='');
+    }
+}
+
+function genBill() {
+    const name  = document.getElementById('tc-name').value.trim();
+    const phone = document.getElementById('tc-phone').value.trim();
+    if(!name) {alert('Enter customer name!');return;}
+    if(!phone){alert('Enter customer phone!');return;}
+    if(!cart.length){alert('Cart is empty!');return;}
+
+    const data = {
+        customer:    name,
+        phone:       phone,
+        address:     document.getElementById('tc-addr').value,
+        customer_gst:document.getElementById('tc-gst').value,
+        items:       cart,
+        paid:        parseFloat(document.getElementById('t-paid').value)||0,
+        notes:       document.getElementById('t-notes').value,
+        bill_date:   document.getElementById('tc-date').value,
+    };
+
+    fetch('/tmt/generate',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(data)
+    })
+    .then(r=>r.json())
+    .then(res=>{
+        if(res.success) {
+            document.getElementById('tmt-prev-frame').srcdoc = res.html;
+            document.getElementById('tmt-prev-card').style.display = 'block';
+            document.getElementById('tmt-prev-card').scrollIntoView({behavior:'smooth'});
+            cart=[];
+            renderCart();
+            document.getElementById('tc-sel').value='';
+            document.getElementById('t-paid').value=0;
+            document.getElementById('t-notes').value='';
+            alert('✅ TMT Bill Generated: '+res.invoice_no);
+        } else {
+            alert('❌ Error: '+(res.error||'Unknown error'));
+        }
+    })
+    .catch(err=>alert('❌ Network error: '+err));
+}
+
+function printBill(){document.getElementById('tmt-prev-frame').contentWindow.print();}
+
+function shareWA(){
+    const ph=document.getElementById('tc-phone').value.replace(/\D/g,'');
+    if(!ph){alert('Enter phone!');return;}
+    window.open(`https://wa.me/91${ph}?text=${encodeURIComponent('Dear Customer,\n\nYour TMT invoice from Thanush Traders is ready.\n\nThank you! 🙏')}`, '_blank');
+}
+
+{% if prefill %}
+window.addEventListener('DOMContentLoaded', function() {
+    const p = {{ prefill | tojson | safe }};
+    document.getElementById('tc-name').value  = p.cust_name    || '';
+    document.getElementById('tc-phone').value = p.cust_phone   || '';
+    document.getElementById('tc-addr').value  = p.cust_address || '';
+
+    const tmtItems = (p.items || []).filter(i => i.type === 'tmt');
+    let idx = 0;
+
+    function processNextItem() {
+        if(idx >= tmtItems.length) return;
+        const item = tmtItems[idx++];
+
+        const brandBtn = document.getElementById('bb-' + item.brand.replace(/ /g,'_'));
+        if(brandBtn) { selBrand(item.brand); }
+        else { processNextItem(); return; }
+
+        setTimeout(function() {
+            const mmBtn = document.getElementById('bm-' + item.mm);
+            if(mmBtn) {
+                const rt   = item.rate_type || 'weight_based';
+                const rate = item.rate || item.rate_kg || item.rate_pc || 0;
+                const hsn  = item.hsn || '72141000';
+                selMM(item.mm, rt, rate, hsn);
+            }
+            setTimeout(function() {
+                document.getElementById('t-pcs').value = item.qty || item.pcs || 1;
+                if((item.rate_type||'weight_based')==='weight_based') {
+                    const wpcEl = document.getElementById('t-wpc');
+                    const rkgEl = document.getElementById('t-rkg');
+                    if(wpcEl) wpcEl.value = item.weight_per_pc || (SW&&SW[item.mm]) || 0;
+                    if(rkgEl) rkgEl.value = item.rate_kg || item.rate || 0;
+                } else {
+                    const rpcEl = document.getElementById('t-rpc');
+                    if(rpcEl) rpcEl.value = item.rate_pc || item.rate || 0;
+                }
+                calcAmt();
+                setTimeout(function() {
+                    addItem();
+                    setTimeout(processNextItem, 400);
+                }, 150);
+            }, 400);
+        }, 400);
+    }
+
+    if(tmtItems.length > 0) setTimeout(processNextItem, 300);
+});
+{% endif %}
+</script>
+{% endblock %}

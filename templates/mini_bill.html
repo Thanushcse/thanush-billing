@@ -1,0 +1,248 @@
+{% extends "base.html" %}
+{% block title %}Mini Bill{% endblock %}
+{% block page_title %}🧾 Mini Bill{% endblock %}
+
+{% block extra_css %}
+<style>
+.mini-preview {
+    width: 100%;
+    height: 750px;
+    border: none;
+    border-radius: 10px;
+}
+.item-row { background:#f8f9fa;border-radius:8px;padding:10px 12px;margin-bottom:8px;border:1px solid #eee; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+<div class="col-lg-5">
+
+    <!-- CUSTOMER -->
+    <div class="form-card mb-3">
+        <div class="section-header">👤 Customer Details</div>
+        <div class="row g-2">
+            <div class="col-md-6">
+                <label class="form-label" style="font-size:12px;font-weight:600;">Customer Name</label>
+                <input type="text" class="form-control" id="m-name" placeholder="Name (optional)">
+            </div>
+            <div class="col-md-6">
+                <label class="form-label" style="font-size:12px;font-weight:600;">Mobile</label>
+                <input type="text" class="form-control" id="m-phone" placeholder="Phone (optional)">
+            </div>
+            <div class="col-md-6">
+                <label class="form-label" style="font-size:12px;font-weight:600;">📅 Date</label>
+                <input type="date" class="form-control" id="m-date">
+            </div>
+            <div class="col-md-6">
+                <label class="form-label" style="font-size:12px;font-weight:600;">Bill No</label>
+                <input type="text" class="form-control" id="m-billno" placeholder="Auto">
+            </div>
+        </div>
+    </div>
+
+    <!-- ADD ITEMS -->
+    <div class="form-card mb-3">
+        <div class="section-header">📦 Add Items</div>
+        <div class="row g-2 mb-2">
+            <div class="col-12">
+                <label class="form-label" style="font-size:12px;font-weight:600;">Product Name *</label>
+                <input type="text" class="form-control" id="m-prod" placeholder="e.g. Cement 1 Bag, Ramco 53 Grade">
+            </div>
+            <div class="col-6">
+                <label class="form-label" style="font-size:12px;font-weight:600;">Qty</label>
+                <input type="number" class="form-control" id="m-qty" value="1" min="0.1" step="0.1">
+            </div>
+            <div class="col-6">
+                <label class="form-label" style="font-size:12px;font-weight:600;">Rate ₹</label>
+                <input type="number" class="form-control" id="m-rate" placeholder="0" step="0.5">
+            </div>
+
+        </div>
+        <button class="btn btn-primary w-100" onclick="addMiniItem()" style="border-radius:10px;">
+            <i class="fas fa-plus me-2"></i>Add Item
+        </button>
+    </div>
+
+    <!-- ITEMS LIST -->
+    <div class="form-card mb-3" id="items-sec" style="display:none;">
+        <div class="section-header">🛒 Items</div>
+        <div id="items-list"></div>
+
+        <div class="mt-3 p-3" style="background:#f4f7fb;border-radius:10px;">
+            <div class="d-flex justify-content-between" style="font-size:13px;margin-bottom:4px;">
+                <span>Total Items</span>
+                <span id="tot-items" style="font-weight:700;">0</span>
+            </div>
+            <div class="d-flex justify-content-between" style="font-size:13px;margin-bottom:4px;">
+                <span>Goods Value</span>
+                <span id="goods-val">₹0.00</span>
+            </div>
+            <div class="row g-2 mt-1">
+                <div class="col-6">
+                    <label style="font-size:11px;font-weight:600;color:#555;">Discount ₹</label>
+                    <input type="number" class="form-control" id="m-disc" value="0" step="0.5" oninput="updateTotals()">
+                </div>
+                <div class="col-6">
+                    <label style="font-size:11px;font-weight:600;color:#555;">Paid ₹</label>
+                    <input type="number" class="form-control" id="m-paid" value="0" oninput="updateTotals()">
+                </div>
+            </div>
+            <hr style="margin:10px 0;">
+            <div class="d-flex justify-content-between" style="font-size:16px;font-weight:800;color:#1a3c5e;">
+                <span>Bill Amount</span>
+                <span id="bill-amt">₹0.00</span>
+            </div>
+            <div class="d-flex justify-content-between" style="font-size:13px;color:#c0392b;font-weight:600;" id="bal-row">
+                <span>Balance</span>
+                <span id="bal-amt">₹0.00</span>
+            </div>
+        </div>
+
+        <button class="btn w-100 mt-3" style="background:#1a3c5e;color:white;border-radius:10px;padding:12px;font-size:15px;font-weight:700;" onclick="generateMini()">
+            <i class="fas fa-print me-2"></i>Generate Mini Bill
+        </button>
+    </div>
+
+</div>
+
+<!-- PREVIEW -->
+<div class="col-lg-7">
+    <div class="form-card" id="preview-card" style="display:none;">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div class="section-header mb-0">👁️ Preview</div>
+            <div class="d-flex gap-2">
+                <button class="btn btn-sm btn-primary" onclick="document.getElementById('mini-preview').contentWindow.print()">
+                    <i class="fas fa-print me-1"></i>Print
+                </button>
+                <button class="btn btn-sm" style="background:#25D366;color:white;border-radius:8px;" onclick="shareWA()">
+                    <i class="fab fa-whatsapp me-1"></i>WA
+                </button>
+            </div>
+        </div>
+        <iframe id="mini-preview" class="mini-preview"></iframe>
+    </div>
+</div>
+</div>
+
+<script>
+let miniItems = [];
+
+window.onload = function() {
+    document.getElementById('m-date').value = new Date().toISOString().split('T')[0];
+    // Auto bill number
+    var ts = new Date();
+    document.getElementById('m-billno').value = 'TT-' + ts.getFullYear().toString().slice(-2) +
+        String(ts.getMonth()+1).padStart(2,'0') +
+        String(ts.getDate()).padStart(2,'0') + '-' +
+        String(ts.getHours()).padStart(2,'0') +
+        String(ts.getMinutes()).padStart(2,'0');
+};
+
+
+
+function addMiniItem() {
+    var prod = document.getElementById('m-prod').value.trim();
+    if (!prod) { alert('Enter product name!'); return; }
+    var qty = parseFloat(document.getElementById('m-qty').value) || 1;
+    var rate = parseFloat(document.getElementById('m-rate').value) || 0;
+    var amt = Math.round(qty * rate * 100) / 100;
+
+    miniItems.push({ name:prod, qty, rate, mrp:rate, amt });
+
+    // Reset
+    document.getElementById('m-prod').value = '';
+    document.getElementById('m-qty').value = 1;
+    document.getElementById('m-rate').value = '';
+    document.getElementById('m-prod').focus();
+
+    renderItems();
+}
+
+function removeItem(i) { miniItems.splice(i,1); renderItems(); }
+
+function renderItems() {
+    var el = document.getElementById('items-list');
+    if (!miniItems.length) { document.getElementById('items-sec').style.display='none'; return; }
+    document.getElementById('items-sec').style.display='block';
+
+    el.innerHTML = miniItems.map((item,i) => `
+        <div class="item-row">
+            <div class="d-flex justify-content-between align-items-center">
+                <div style="flex:1;">
+                    <div style="font-size:13px;font-weight:700;color:#1a3c5e;">${item.name}</div>
+                    <div style="font-size:11px;color:#888;">Qty: ${item.qty} × Rate: ₹${item.rate}</div>
+                </div>
+                <div style="text-align:right;margin-left:10px;">
+                    <div style="font-size:15px;font-weight:800;color:#1a3c5e;">₹${item.amt.toFixed(2)}</div>
+                    <button class="btn btn-sm btn-outline-danger mt-1" onclick="removeItem(${i})"
+                            style="border-radius:6px;font-size:10px;padding:1px 6px;">✕</button>
+                </div>
+            </div>
+        </div>`).join('');
+
+    updateTotals();
+}
+
+function updateTotals() {
+    var goods = miniItems.reduce((s,i)=>s+i.amt, 0);
+    var disc = parseFloat(document.getElementById('m-disc').value) || 0;
+    var billAmt = Math.round((goods - disc) * 100) / 100;
+    var paid = parseFloat(document.getElementById('m-paid').value) || 0;
+    var bal = Math.round((billAmt - paid) * 100) / 100;
+
+    document.getElementById('tot-items').textContent = miniItems.length;
+    document.getElementById('goods-val').textContent = '₹' + goods.toFixed(2);
+    document.getElementById('bill-amt').textContent = '₹' + billAmt.toFixed(2);
+    document.getElementById('bal-amt').textContent = '₹' + bal.toFixed(2);
+    document.getElementById('bal-row').style.display = bal > 0 ? 'flex' : 'none';
+}
+
+function generateMini() {
+    if (!miniItems.length) { alert('Add at least one item!'); return; }
+
+    var goods = miniItems.reduce((s,i)=>s+i.amt, 0);
+    var disc = parseFloat(document.getElementById('m-disc').value) || 0;
+    var billAmt = Math.round((goods - disc) * 100) / 100;
+    var paid = parseFloat(document.getElementById('m-paid').value) || 0;
+    var bal = Math.round((billAmt - paid) * 100) / 100;
+
+    fetch('/mini_bill/generate', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({
+            customer: document.getElementById('m-name').value,
+            phone: document.getElementById('m-phone').value,
+            date: document.getElementById('m-date').value,
+            bill_no: document.getElementById('m-billno').value,
+            items: miniItems,
+            goods_value: goods,
+            discount: disc,
+            bill_amount: billAmt,
+            paid: paid,
+            balance: bal
+        })
+    })
+    .then(r=>r.json())
+    .then(res=>{
+        if(res.success){
+            document.getElementById('mini-preview').srcdoc = res.html;
+            document.getElementById('preview-card').style.display='block';
+            document.getElementById('preview-card').scrollIntoView({behavior:'smooth'});
+        }
+    });
+}
+
+function shareWA() {
+    var ph = document.getElementById('m-phone').value.replace(/\D/g,'');
+    if(!ph){alert('Enter phone!');return;}
+    var goods = miniItems.reduce((s,i)=>s+i.amt,0);
+    var disc = parseFloat(document.getElementById('m-disc').value)||0;
+    var billAmt = goods - disc;
+    var msg = 'Dear Customer,\n\nYour bill from Thanush Traders:\n' +
+        miniItems.map(i=>`• ${i.name} × ${i.qty} = ₹${i.amt.toFixed(2)}`).join('\n') +
+        '\n\nBill Amount: ₹'+billAmt.toFixed(2)+'\n\nThank you! 🙏';
+    window.open('https://wa.me/91'+ph+'?text='+encodeURIComponent(msg),'_blank');
+}
+</script>
+{% endblock %}

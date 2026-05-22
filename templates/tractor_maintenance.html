@@ -1,0 +1,425 @@
+{% extends "base.html" %}
+{% block title %}Tractor Maintenance{% endblock %}
+{% block page_title %}🚛 Tractor Maintenance Sheet{% endblock %}
+
+{% block extra_css %}
+<style>
+.tab-btn { border-radius:8px;padding:8px 18px;font-size:13px;font-weight:600;border:2px solid #dde3ea;background:white;cursor:pointer;transition:all 0.2s; }
+.tab-btn.active { background:#e67e22;color:white;border-color:#e67e22; }
+.section-card { background:white;border-radius:14px;padding:18px;margin-bottom:14px;box-shadow:0 2px 12px rgba(0,0,0,0.07);border-left:4px solid #e67e22; }
+.entry-row { background:#f8f9fa;border-radius:10px;padding:12px 14px;margin-bottom:8px;border:1px solid #eee; }
+.exp-tag { display:inline-flex;align-items:center;gap:6px;background:#fff3e0;border-radius:8px;padding:4px 10px;margin:3px;font-size:12px;font-weight:600;color:#e67e22;border:1px solid #ffd0a0; }
+.summary-box { background:linear-gradient(135deg,#1a3c5e,#2c5282);border-radius:14px;padding:18px;color:white; }
+#maint-preview { width:100%;height:780px;border:none;border-radius:10px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+
+<!-- LEFT PANEL -->
+<div class="col-lg-7">
+
+    <!-- TRACTOR INFO + DATE -->
+    <div class="section-card">
+        <div class="section-header">🚛 Tractor Details</div>
+        <div class="row g-2">
+            <div class="col-md-3">
+                <label class="form-label" style="font-size:12px;font-weight:600;">Vehicle No</label>
+                <input type="text" class="form-control" id="veh-no" placeholder="TN 51 AB 1234">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" style="font-size:12px;font-weight:600;">Driver Name</label>
+                <input type="text" class="form-control" id="drv-name" placeholder="Driver name">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" style="font-size:12px;font-weight:600;">Month</label>
+                <input type="month" class="form-control" id="sheet-month">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" style="font-size:12px;font-weight:600;">Opening Balance ₹</label>
+                <input type="number" class="form-control" id="open-bal" value="0" placeholder="Previous due">
+            </div>
+        </div>
+    </div>
+
+    <!-- TABS -->
+    <div class="d-flex gap-2 mb-3">
+        <button class="tab-btn active" onclick="switchTab('trips',this)">🚛 Daily Trips</button>
+        <button class="tab-btn" onclick="switchTab('expenses',this)">🔧 Expenses</button>
+        <button class="tab-btn" onclick="switchTab('summary',this)">📊 Summary</button>
+    </div>
+
+    <!-- TAB 1: DAILY TRIPS -->
+    <div id="tab-trips">
+        <div class="section-card">
+            <div class="section-header">➕ Add Daily Trip Entry</div>
+            <div class="row g-2">
+                <div class="col-md-3">
+                    <label class="form-label" style="font-size:12px;font-weight:600;">📅 Date</label>
+                    <input type="date" class="form-control" id="t-date">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" style="font-size:12px;font-weight:600;">Place</label>
+                    <input type="text" class="form-control" id="t-place" placeholder="Delivery place">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label" style="font-size:12px;font-weight:600;">Trips</label>
+                    <input type="number" class="form-control" id="t-trips" value="1" min="1" oninput="calcTripAmt()">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label" style="font-size:12px;font-weight:600;">Rent ₹/trip</label>
+                    <input type="number" class="form-control" id="t-rent" placeholder="0" oninput="calcTripAmt()">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label" style="font-size:12px;font-weight:600;">Total ₹</label>
+                    <input type="number" class="form-control" id="t-total" placeholder="0" style="font-weight:700;color:#27ae60;">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" style="font-size:12px;font-weight:600;">Driver Cost ₹</label>
+                    <input type="number" class="form-control" id="t-driver" placeholder="0">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" style="font-size:12px;font-weight:600;">Fuel (Diesel) ₹</label>
+                    <input type="number" class="form-control" id="t-fuel" placeholder="0">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" style="font-size:12px;font-weight:600;">KM Reading</label>
+                    <input type="number" class="form-control" id="t-km" placeholder="0">
+                </div>
+                <div class="col-12">
+                    <label class="form-label" style="font-size:12px;font-weight:600;">Notes</label>
+                    <input type="text" class="form-control" id="t-notes" placeholder="Material, remarks...">
+                </div>
+            </div>
+            <button class="btn btn-primary w-100 mt-2" onclick="addTrip()" style="border-radius:10px;padding:10px;font-weight:700;">
+                <i class="fas fa-plus me-2"></i>Add Trip Entry
+            </button>
+        </div>
+
+        <!-- TRIPS LIST -->
+        <div class="section-card" id="trips-list-sec" style="display:none;">
+            <div class="section-header">📋 Trip Entries</div>
+            <div id="trips-list"></div>
+        </div>
+    </div>
+
+    <!-- TAB 2: EXPENSES -->
+    <div id="tab-expenses" style="display:none;">
+        <div class="section-card">
+            <div class="section-header">🔧 Add Maintenance Expense</div>
+            <div class="row g-2">
+                <div class="col-md-3">
+                    <label class="form-label" style="font-size:12px;font-weight:600;">📅 Date</label>
+                    <input type="date" class="form-control" id="e-date">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" style="font-size:12px;font-weight:600;">Expense Type</label>
+                    <select class="form-select" id="e-type" onchange="checkCustomExp()">
+                        <option>🔄 Tire Change</option>
+                        <option>🔧 Engine Repair</option>
+                        <option>🛢️ Oil Change</option>
+                        <option>⚙️ Spare Parts</option>
+                        <option>🪛 Service</option>
+                        <option>🏥 Insurance</option>
+                        <option>📄 FC / Permit</option>
+                        <option>💡 Electrical</option>
+                        <option>🔩 Brake Service</option>
+                        <option value="custom">➕ Other (Custom)</option>
+                    </select>
+                </div>
+                <div class="col-md-5" id="custom-exp-sec" style="display:none;">
+                    <label class="form-label" style="font-size:12px;font-weight:600;">Custom Expense</label>
+                    <input type="text" class="form-control" id="e-custom" placeholder="Type expense name">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" style="font-size:12px;font-weight:600;">Amount ₹</label>
+                    <input type="number" class="form-control" id="e-amount" placeholder="0" style="font-weight:700;">
+                </div>
+                <div class="col-md-5">
+                    <label class="form-label" style="font-size:12px;font-weight:600;">Notes</label>
+                    <input type="text" class="form-control" id="e-notes" placeholder="Mechanic name, shop...">
+                </div>
+            </div>
+            <button class="btn w-100 mt-2" onclick="addExpense()"
+                    style="background:#e67e22;color:white;border-radius:10px;padding:10px;font-weight:700;">
+                <i class="fas fa-plus me-2"></i>Add Expense
+            </button>
+        </div>
+
+        <!-- EXPENSES LIST -->
+        <div class="section-card" id="exp-list-sec" style="display:none;">
+            <div class="section-header">🔧 Expense Entries</div>
+            <div id="exp-list"></div>
+        </div>
+    </div>
+
+    <!-- TAB 3: SUMMARY -->
+    <div id="tab-summary" style="display:none;">
+        <div class="summary-box mb-3">
+            <div style="font-size:16px;font-weight:700;margin-bottom:14px;">📊 Monthly Summary</div>
+            <div class="row g-3 text-center">
+                <div class="col-4">
+                    <div style="font-size:10px;opacity:0.7;">Total Trips</div>
+                    <div style="font-size:22px;font-weight:800;" id="sum-trips">0</div>
+                </div>
+                <div class="col-4">
+                    <div style="font-size:10px;opacity:0.7;">Total Income</div>
+                    <div style="font-size:22px;font-weight:800;color:#4ade80;" id="sum-income">₹0</div>
+                </div>
+                <div class="col-4">
+                    <div style="font-size:10px;opacity:0.7;">Net Profit</div>
+                    <div style="font-size:22px;font-weight:800;color:#fbbf24;" id="sum-profit">₹0</div>
+                </div>
+            </div>
+            <hr style="border-color:rgba(255,255,255,0.2);margin:12px 0;">
+            <div class="row g-2" style="font-size:13px;">
+                <div class="col-6 d-flex justify-content-between">
+                    <span style="opacity:0.8;">Opening Balance</span>
+                    <span id="sum-open">₹0</span>
+                </div>
+                <div class="col-6 d-flex justify-content-between">
+                    <span style="opacity:0.8;">Driver Cost</span>
+                    <span id="sum-driver">₹0</span>
+                </div>
+                <div class="col-6 d-flex justify-content-between">
+                    <span style="opacity:0.8;">Fuel Cost</span>
+                    <span id="sum-fuel">₹0</span>
+                </div>
+                <div class="col-6 d-flex justify-content-between">
+                    <span style="opacity:0.8;">Maintenance</span>
+                    <span id="sum-maint">₹0</span>
+                </div>
+                <div class="col-6 d-flex justify-content-between">
+                    <span style="opacity:0.8;">Total Expenses</span>
+                    <span id="sum-exp" style="color:#f87171;font-weight:700;">₹0</span>
+                </div>
+                <div class="col-6 d-flex justify-content-between">
+                    <span style="opacity:0.8;">Closing Balance</span>
+                    <span id="sum-closing" style="color:#fbbf24;font-weight:700;">₹0</span>
+                </div>
+            </div>
+        </div>
+
+        <button class="btn w-100" style="background:#e67e22;color:white;border-radius:10px;padding:12px;font-size:15px;font-weight:700;" onclick="generateSheet()">
+            <i class="fas fa-file-invoice me-2"></i>Generate Maintenance Sheet
+        </button>
+    </div>
+
+</div>
+
+<!-- RIGHT: PREVIEW -->
+<div class="col-lg-5">
+    <div class="section-card" id="preview-card" style="display:none;">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div class="section-header mb-0">👁️ Preview</div>
+            <button class="btn btn-sm" style="background:#e67e22;color:white;border-radius:8px;"
+                    onclick="document.getElementById('maint-preview').contentWindow.print()">
+                <i class="fas fa-print me-1"></i>Print
+            </button>
+        </div>
+        <iframe id="maint-preview"></iframe>
+    </div>
+</div>
+</div>
+
+<script>
+let trips = [];
+let expenses = [];
+
+// Set today and current month
+window.onload = function() {
+    var today = new Date().toISOString().split('T')[0];
+    document.getElementById('t-date').value = today;
+    document.getElementById('e-date').value = today;
+    document.getElementById('sheet-month').value = today.slice(0,7);
+};
+
+// ========== TAB SWITCH ==========
+function switchTab(tab, btn) {
+    ['trips','expenses','summary'].forEach(t => {
+        document.getElementById('tab-'+t).style.display = t===tab ? 'block' : 'none';
+    });
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    if (tab === 'summary') updateSummary();
+}
+
+// ========== TRIPS ==========
+function calcTripAmt() {
+    var trips = parseFloat(document.getElementById('t-trips').value) || 1;
+    var rent = parseFloat(document.getElementById('t-rent').value) || 0;
+    document.getElementById('t-total').value = trips * rent;
+}
+
+function addTrip() {
+    var date = document.getElementById('t-date').value;
+    var place = document.getElementById('t-place').value.trim();
+    if (!date || !place) { alert('Enter date and place!'); return; }
+    var tripCount = parseInt(document.getElementById('t-trips').value) || 1;
+    var rent = parseFloat(document.getElementById('t-rent').value) || 0;
+    var total = parseFloat(document.getElementById('t-total').value) || (tripCount * rent);
+    var driver = parseFloat(document.getElementById('t-driver').value) || 0;
+    var fuel = parseFloat(document.getElementById('t-fuel').value) || 0;
+    var km = parseFloat(document.getElementById('t-km').value) || 0;
+    var notes = document.getElementById('t-notes').value;
+
+    trips.push({ date, place, tripCount, rent, total, driver, fuel, km, notes });
+
+    // Reset
+    document.getElementById('t-place').value = '';
+    document.getElementById('t-trips').value = 1;
+    document.getElementById('t-rent').value = '';
+    document.getElementById('t-total').value = '';
+    document.getElementById('t-driver').value = '';
+    document.getElementById('t-fuel').value = '';
+    document.getElementById('t-km').value = '';
+    document.getElementById('t-notes').value = '';
+
+    renderTrips();
+    updateSummary();
+}
+
+function removeTrip(i) { trips.splice(i,1); renderTrips(); updateSummary(); }
+
+function renderTrips() {
+    var el = document.getElementById('trips-list');
+    if (!trips.length) { document.getElementById('trips-list-sec').style.display='none'; return; }
+    document.getElementById('trips-list-sec').style.display='block';
+
+    // Sort by date
+    var sorted = [...trips].map((t,i)=>({...t,idx:i})).sort((a,b)=>a.date.localeCompare(b.date));
+
+    el.innerHTML = sorted.map(t => `
+        <div class="entry-row">
+            <div class="d-flex justify-content-between align-items-start">
+                <div style="flex:1;">
+                    <div style="font-size:13px;font-weight:700;color:#1a3c5e;">
+                        📅 ${formatDate(t.date)} — 📍 ${t.place}
+                    </div>
+                    <div style="font-size:11px;color:#888;margin-top:3px;">
+                        🚛 ${t.tripCount} trip${t.tripCount>1?'s':''} × ₹${t.rent}/trip
+                        ${t.driver ? ' | 👷 Driver: ₹'+t.driver : ''}
+                        ${t.fuel ? ' | ⛽ Fuel: ₹'+t.fuel : ''}
+                        ${t.km ? ' | 🛣️ '+t.km+' km' : ''}
+                        ${t.notes ? ' | '+t.notes : ''}
+                    </div>
+                </div>
+                <div style="text-align:right;margin-left:10px;">
+                    <div style="font-size:16px;font-weight:800;color:#27ae60;">₹${t.total}</div>
+                    <button class="btn btn-sm btn-outline-danger mt-1" onclick="removeTrip(${t.idx})"
+                            style="border-radius:6px;font-size:10px;padding:1px 6px;">✕</button>
+                </div>
+            </div>
+        </div>`).join('');
+}
+
+// ========== EXPENSES ==========
+function checkCustomExp() {
+    var val = document.getElementById('e-type').value;
+    document.getElementById('custom-exp-sec').style.display = val==='custom' ? 'block' : 'none';
+}
+
+function addExpense() {
+    var date = document.getElementById('e-date').value;
+    var typeEl = document.getElementById('e-type');
+    var type = typeEl.value === 'custom'
+        ? document.getElementById('e-custom').value.trim()
+        : typeEl.options[typeEl.selectedIndex].text;
+    var amount = parseFloat(document.getElementById('e-amount').value) || 0;
+    var notes = document.getElementById('e-notes').value;
+
+    if (!date || !type || !amount) { alert('Enter date, type and amount!'); return; }
+
+    expenses.push({ date, type, amount, notes });
+
+    document.getElementById('e-amount').value = '';
+    document.getElementById('e-notes').value = '';
+    document.getElementById('e-custom').value = '';
+
+    renderExpenses();
+    updateSummary();
+}
+
+function removeExp(i) { expenses.splice(i,1); renderExpenses(); updateSummary(); }
+
+function renderExpenses() {
+    var el = document.getElementById('exp-list');
+    if (!expenses.length) { document.getElementById('exp-list-sec').style.display='none'; return; }
+    document.getElementById('exp-list-sec').style.display='block';
+
+    var sorted = [...expenses].map((e,i)=>({...e,idx:i})).sort((a,b)=>a.date.localeCompare(b.date));
+
+    el.innerHTML = sorted.map(e => `
+        <div class="entry-row">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <div style="font-size:13px;font-weight:700;color:#e67e22;">${e.type}</div>
+                    <div style="font-size:11px;color:#888;">📅 ${formatDate(e.date)} ${e.notes ? '| '+e.notes : ''}</div>
+                </div>
+                <div style="text-align:right;">
+                    <div style="font-size:15px;font-weight:800;color:#c0392b;">₹${e.amount}</div>
+                    <button class="btn btn-sm btn-outline-danger mt-1" onclick="removeExp(${e.idx})"
+                            style="border-radius:6px;font-size:10px;padding:1px 6px;">✕</button>
+                </div>
+            </div>
+        </div>`).join('');
+}
+
+// ========== SUMMARY ==========
+function updateSummary() {
+    var openBal = parseFloat(document.getElementById('open-bal').value) || 0;
+    var totalTrips = trips.reduce((s,t) => s + t.tripCount, 0);
+    var totalIncome = trips.reduce((s,t) => s + t.total, 0);
+    var totalDriver = trips.reduce((s,t) => s + t.driver, 0);
+    var totalFuel = trips.reduce((s,t) => s + t.fuel, 0);
+    var totalMaint = expenses.reduce((s,e) => s + e.amount, 0);
+    var totalExp = totalDriver + totalFuel + totalMaint + openBal;
+    var profit = totalIncome - totalExp;
+    var closing = profit;
+
+    document.getElementById('sum-trips').textContent = totalTrips;
+    document.getElementById('sum-income').textContent = '₹'+totalIncome.toFixed(0);
+    document.getElementById('sum-profit').textContent = '₹'+profit.toFixed(0);
+    document.getElementById('sum-open').textContent = '₹'+openBal.toFixed(0);
+    document.getElementById('sum-driver').textContent = '₹'+totalDriver.toFixed(0);
+    document.getElementById('sum-fuel').textContent = '₹'+totalFuel.toFixed(0);
+    document.getElementById('sum-maint').textContent = '₹'+totalMaint.toFixed(0);
+    document.getElementById('sum-exp').textContent = '₹'+totalExp.toFixed(0);
+    document.getElementById('sum-closing').textContent = '₹'+Math.abs(closing).toFixed(0) + (closing<0?' (Due)':' (Profit)');
+}
+
+function formatDate(d) {
+    if (!d) return '';
+    var parts = d.split('-');
+    return parts[2]+'/'+parts[1]+'/'+parts[0];
+}
+
+// ========== GENERATE SHEET ==========
+function generateSheet() {
+    if (!trips.length) { alert('Add at least one trip entry!'); return; }
+    updateSummary();
+
+    fetch('/tractor/maintenance/generate', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({
+            vehicle_no: document.getElementById('veh-no').value,
+            driver: document.getElementById('drv-name').value,
+            month: document.getElementById('sheet-month').value,
+            opening_balance: parseFloat(document.getElementById('open-bal').value)||0,
+            trips: trips,
+            expenses: expenses
+        })
+    })
+    .then(r=>r.json())
+    .then(res=>{
+        if(res.success){
+            document.getElementById('maint-preview').srcdoc = res.html;
+            document.getElementById('preview-card').style.display='block';
+            document.getElementById('preview-card').scrollIntoView({behavior:'smooth'});
+        }
+    });
+}
+</script>
+{% endblock %}

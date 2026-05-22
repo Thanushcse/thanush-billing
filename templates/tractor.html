@@ -1,0 +1,410 @@
+{% extends "base.html" %}
+{% block title %}Daily Tractor & Labour Bill{% endblock %}
+{% block page_title %}🚛 Daily Tractor & Labour Bill{% endblock %}
+
+{% block extra_css %}
+<style>
+.sidebar-card { background:white;border-radius:14px;padding:16px;box-shadow:0 2px 12px rgba(0,0,0,0.07);border-left:4px solid #e67e22;margin-bottom:14px; }
+.rate-row { display:flex;align-items:center;gap:6px;margin-bottom:8px;flex-wrap:wrap; }
+.rate-label { font-size:12px;font-weight:700;color:#555;min-width:85px; }
+.rate-inp { width:68px!important;border-radius:6px!important;text-align:center;font-weight:700;font-size:12px;border:1.5px solid #dde3ea!important;padding:4px 6px!important; }
+.rate-sub { font-size:10px;color:#aaa;min-width:28px; }
+.customer-block { background:white;border-radius:12px;padding:14px;margin-bottom:10px;box-shadow:0 2px 8px rgba(0,0,0,0.06);border-left:4px solid #1a3c5e; }
+.mat-tag { display:inline-flex;align-items:center;gap:6px;background:#f4f7fb;border-radius:8px;padding:4px 10px;margin:3px;font-size:12px;font-weight:600;color:#1a3c5e; }
+.mat-tag .rm { cursor:pointer;color:#c0392b;font-weight:700;margin-left:2px; }
+.mbtn { border-radius:8px;font-size:12px;font-weight:600;padding:5px 10px;border:1.5px solid #dde3ea;background:white;cursor:pointer;transition:all 0.15s;margin:2px; }
+.mbtn:hover { background:#e67e22;color:white;border-color:#e67e22; }
+.lbtn { border-radius:6px;font-size:11px;font-weight:700;padding:4px 10px;border:1.5px solid #dde3ea;background:white;cursor:pointer;transition:all 0.15s; }
+.lbtn.active { background:#1a3c5e;color:white;border-color:#1a3c5e; }
+#preview-frame { width:100%;height:780px;border:none;border-radius:10px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+
+<!-- ========== LEFT SIDEBAR ========== -->
+<div class="col-lg-3">
+
+    <!-- DATE -->
+    <div class="sidebar-card">
+        <div style="font-size:12px;font-weight:700;color:#e67e22;margin-bottom:8px;">📅 Bill Date</div>
+        <input type="date" class="form-control" id="bill-date" style="border-radius:8px;font-weight:600;">
+    </div>
+
+    <!-- RATES -->
+    <div class="sidebar-card">
+        <div style="font-size:12px;font-weight:700;color:#e67e22;margin-bottom:12px;">💰 Material Rates (Editable)</div>
+
+        <!-- Jalli 3/4 -->
+        <div style="font-size:11px;font-weight:800;color:#1a3c5e;margin-bottom:6px;border-bottom:1px solid #f0f0f0;padding-bottom:4px;">🪨 3/4 Jalli</div>
+        <div class="rate-row">
+            <span class="rate-sub">Full</span><input type="number" class="form-control rate-inp" id="r_j34_f" value="300">
+            <span class="rate-sub">Half</span><input type="number" class="form-control rate-inp" id="r_j34_h" value="150">
+            <span class="rate-sub">Qtr</span><input type="number" class="form-control rate-inp" id="r_j34_q" value="75">
+        </div>
+
+        <!-- Jalli 1.5 -->
+        <div style="font-size:11px;font-weight:800;color:#1a3c5e;margin-bottom:6px;border-bottom:1px solid #f0f0f0;padding-bottom:4px;">🪨 1½ Jalli</div>
+        <div class="rate-row">
+            <span class="rate-sub">Full</span><input type="number" class="form-control rate-inp" id="r_j112_f" value="400">
+            <span class="rate-sub">Half</span><input type="number" class="form-control rate-inp" id="r_j112_h" value="200">
+            <span class="rate-sub">Qtr</span><input type="number" class="form-control rate-inp" id="r_j112_q" value="100">
+        </div>
+
+        <!-- M-Sand -->
+        <div style="font-size:11px;font-weight:800;color:#1a3c5e;margin-bottom:6px;border-bottom:1px solid #f0f0f0;padding-bottom:4px;">🏖️ M-Sand</div>
+        <div class="rate-row">
+            <span class="rate-sub">Full</span><input type="number" class="form-control rate-inp" id="r_ms_f" value="300">
+            <span class="rate-sub">Half</span><input type="number" class="form-control rate-inp" id="r_ms_h" value="150">
+            <span class="rate-sub">Qtr</span><input type="number" class="form-control rate-inp" id="r_ms_q" value="75">
+        </div>
+
+        <!-- P-Sand -->
+        <div style="font-size:11px;font-weight:800;color:#1a3c5e;margin-bottom:6px;border-bottom:1px solid #f0f0f0;padding-bottom:4px;">🏖️ P-Sand</div>
+        <div class="rate-row">
+            <span class="rate-sub">Full</span><input type="number" class="form-control rate-inp" id="r_ps_f" value="300">
+            <span class="rate-sub">Half</span><input type="number" class="form-control rate-inp" id="r_ps_h" value="150">
+            <span class="rate-sub">Qtr</span><input type="number" class="form-control rate-inp" id="r_ps_q" value="75">
+        </div>
+
+        <!-- Unit items -->
+        <div style="font-size:11px;font-weight:800;color:#1a3c5e;margin-bottom:6px;border-bottom:1px solid #f0f0f0;padding-bottom:4px;">📦 Unit Items</div>
+        <div class="rate-row"><span class="rate-label">🧱 Bricks/1000</span><input type="number" class="form-control rate-inp" id="r_brick" value="300"></div>
+        <div class="rate-row"><span class="rate-label">⚙️ Steel Bundle</span><input type="number" class="form-control rate-inp" id="r_steel" value="20"></div>
+        <div class="rate-row"><span class="rate-label">🏛️ Cement Pack</span><input type="number" class="form-control rate-inp" id="r_cement" value="10"></div>
+
+        <!-- Custom material -->
+        <div style="font-size:11px;font-weight:800;color:#1a3c5e;margin-bottom:6px;border-bottom:1px solid #f0f0f0;padding-bottom:4px;margin-top:8px;">➕ Custom Material</div>
+        <div class="rate-row">
+            <input type="text" class="form-control" id="custom-name" placeholder="Name" style="font-size:12px;border-radius:6px;padding:4px 8px;flex:1;">
+            <input type="number" class="form-control rate-inp" id="custom-rate" placeholder="₹">
+        </div>
+    </div>
+
+</div>
+
+<!-- ========== MAIN CONTENT ========== -->
+<div class="col-lg-5">
+
+    <!-- ADD CUSTOMER -->
+    <div class="sidebar-card" style="border-left-color:#1a3c5e;">
+        <div style="font-size:13px;font-weight:700;color:#1a3c5e;margin-bottom:12px;">👤 Add Customer</div>
+        <div class="row g-2 mb-2">
+            <div class="col-6">
+                <input type="text" class="form-control" id="cust-name" placeholder="Customer Name *" style="border-radius:8px;">
+            </div>
+            <div class="col-6">
+                <input type="text" class="form-control" id="cust-place" placeholder="Place" style="border-radius:8px;">
+            </div>
+        </div>
+
+        <!-- Material selection -->
+        <div style="font-size:11px;font-weight:700;color:#555;margin-bottom:6px;">Select Materials:</div>
+
+        <!-- Load materials -->
+        <div class="mb-2">
+            <div style="font-size:10px;color:#888;margin-bottom:4px;">🚛 Load Materials:</div>
+            <div id="load-material-btns">
+                <button class="mbtn" onclick="addLoadMat('3/4 Jalli','j34')">3/4 Jalli</button>
+                <button class="mbtn" onclick="addLoadMat('1½ Jalli','j112')">1½ Jalli</button>
+                <button class="mbtn" onclick="addLoadMat('M-Sand','ms')">M-Sand</button>
+                <button class="mbtn" onclick="addLoadMat('P-Sand','ps')">P-Sand</button>
+            </div>
+        </div>
+
+        <!-- Unit materials -->
+        <div class="mb-2">
+            <div style="font-size:10px;color:#888;margin-bottom:4px;">📦 Unit Materials:</div>
+            <div>
+                <button class="mbtn" onclick="addUnitMat('Bricks','brick','1000')">🧱 Bricks</button>
+                <button class="mbtn" onclick="addUnitMat('Steel Bundle','steel','bundle')">⚙️ Steel</button>
+                <button class="mbtn" onclick="addUnitMat('Cement Pack','cement','pack')">🏛️ Cement</button>
+                <button class="mbtn" onclick="addCustomMat()">➕ Custom</button>
+            </div>
+        </div>
+
+        <!-- Selected materials for this customer -->
+        <div id="sel-mats" style="min-height:36px;padding:4px;background:#f8f9fa;border-radius:8px;margin-bottom:8px;"></div>
+
+        <button class="btn btn-primary w-100" onclick="addCustomer()" style="border-radius:10px;font-weight:700;">
+            <i class="fas fa-user-plus me-2"></i>Add to Bill
+        </button>
+    </div>
+
+    <!-- LOAD PICKER MODAL (inline) -->
+    <div id="load-picker" style="display:none;" class="sidebar-card" style="border-left-color:#e67e22;">
+        <div style="font-size:13px;font-weight:700;color:#e67e22;margin-bottom:10px;">
+            🚛 <span id="lp-title">Select Load</span>
+        </div>
+        <div class="d-flex gap-2 mb-2 flex-wrap">
+            <button class="lbtn active" onclick="setLoad('Full Load')">🚛 Full Load</button>
+            <button class="lbtn" onclick="setLoad('Half Load')">🚐 Half Load</button>
+            <button class="lbtn" onclick="setLoad('Quarter Load')">🛻 Quarter Load</button>
+        </div>
+        <div class="d-flex gap-2 align-items-center mb-2">
+            <span style="font-size:12px;font-weight:600;color:#555;">Rate ₹</span>
+            <input type="number" class="form-control" id="lp-rate" style="width:100px;border-radius:8px;font-weight:700;">
+        </div>
+        <div class="d-flex gap-2">
+            <button class="btn btn-sm btn-primary" onclick="confirmLoad()">✅ Add</button>
+            <button class="btn btn-sm btn-outline-secondary" onclick="document.getElementById('load-picker').style.display='none'">Cancel</button>
+        </div>
+    </div>
+
+    <!-- UNIT QTY PICKER (inline) -->
+    <div id="unit-picker" style="display:none;" class="sidebar-card">
+        <div style="font-size:13px;font-weight:700;color:#1a3c5e;margin-bottom:10px;">
+            📦 <span id="up-title">Enter Quantity</span>
+        </div>
+        <div class="d-flex gap-2 align-items-center mb-2">
+            <input type="number" class="form-control" id="up-qty" value="1" min="1" style="width:80px;border-radius:8px;font-weight:700;">
+            <span id="up-unit" style="font-size:13px;color:#888;font-weight:600;"></span>
+            <span style="font-size:13px;color:#888;">× ₹</span>
+            <input type="number" class="form-control" id="up-rate" style="width:80px;border-radius:8px;font-weight:700;">
+            <span style="font-size:13px;color:#888;">= ₹<b id="up-amt">0</b></span>
+        </div>
+        <div class="d-flex gap-2">
+            <button class="btn btn-sm btn-primary" onclick="confirmUnit()">✅ Add</button>
+            <button class="btn btn-sm btn-outline-secondary" onclick="document.getElementById('unit-picker').style.display='none'">Cancel</button>
+        </div>
+    </div>
+
+    <!-- CUSTOMERS LIST -->
+    <div id="customers-list"></div>
+
+    <!-- SUMMARY + GENERATE -->
+    <div id="summary-sec" style="display:none;" class="sidebar-card" style="border-left-color:#27ae60;">
+        <div class="d-flex justify-content-between align-items-center" style="margin-bottom:12px;">
+            <span style="font-size:14px;font-weight:700;color:#1a3c5e;">Grand Total</span>
+            <span style="font-size:20px;font-weight:800;color:#e67e22;" id="grand-total">₹0</span>
+        </div>
+
+        <!-- PAYMENT STATUS -->
+        <div style="background:#f8f9fa;border-radius:10px;padding:12px;border:1px solid #eee;margin-bottom:12px;">
+            <div style="font-size:12px;font-weight:700;color:#555;margin-bottom:8px;">💳 Payment Status</div>
+            <div class="d-flex gap-2 mb-2 flex-wrap">
+                <button class="lbtn active" id="pay-full-btn" onclick="setPayStatus('full')">✅ Fully Paid</button>
+                <button class="lbtn" id="pay-partial-btn" onclick="setPayStatus('partial')">💰 Partial</button>
+                <button class="lbtn" id="pay-none-btn" onclick="setPayStatus('none')">❌ Not Paid</button>
+            </div>
+            <div id="paid-input-sec" style="display:none;">
+                <div class="d-flex gap-2 align-items-center mt-1">
+                    <span style="font-size:12px;font-weight:600;color:#555;">Paid ₹</span>
+                    <input type="number" class="form-control" id="paid-amount"
+                           placeholder="Amount paid"
+                           style="width:150px;border-radius:8px;font-weight:700;">
+                </div>
+            </div>
+        </div>
+
+        <button class="btn w-100" style="background:#e67e22;color:white;border-radius:10px;padding:12px;font-size:15px;font-weight:700;" onclick="generateBill()">
+            <i class="fas fa-file-invoice me-2"></i>Generate Daily Bill
+        </button>
+    </div>
+
+</div>
+
+<!-- ========== PREVIEW ========== -->
+<div class="col-lg-4">
+    <div class="sidebar-card" id="preview-card" style="display:none;">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div class="section-header mb-0">👁️ Preview</div>
+            <div class="d-flex gap-2">
+                <button class="btn btn-sm" style="background:#e67e22;color:white;border-radius:8px;" onclick="document.getElementById('preview-frame').contentWindow.print()">
+                    <i class="fas fa-print me-1"></i>Print
+                </button>
+            </div>
+        </div>
+        <iframe id="preview-frame"></iframe>
+    </div>
+</div>
+
+</div>
+
+<script>
+// ========== STATE ==========
+let customers = [];
+let pendingLoadKey = '', pendingLoadName = '';
+let pendingUnitKey = '', pendingUnitName = '', pendingUnitUnit = '';
+let currentMats = []; // materials being added for current customer
+
+window.onload = function() {
+    document.getElementById('bill-date').value = new Date().toISOString().split('T')[0];
+};
+
+// ========== GET RATES ==========
+function getRate(key, load) {
+    const map = {
+        j34:  { 'Full Load': ()=>+v('r_j34_f'), 'Half Load': ()=>+v('r_j34_h'), 'Quarter Load': ()=>+v('r_j34_q') },
+        j112: { 'Full Load': ()=>+v('r_j112_f'), 'Half Load': ()=>+v('r_j112_h'), 'Quarter Load': ()=>+v('r_j112_q') },
+        ms:   { 'Full Load': ()=>+v('r_ms_f'), 'Half Load': ()=>+v('r_ms_h'), 'Quarter Load': ()=>+v('r_ms_q') },
+        ps:   { 'Full Load': ()=>+v('r_ps_f'), 'Half Load': ()=>+v('r_ps_h'), 'Quarter Load': ()=>+v('r_ps_q') },
+    };
+    return map[key]?.[load]?.() || 0;
+}
+function v(id) { return document.getElementById(id).value; }
+
+// ========== LOAD MATERIAL ==========
+function addLoadMat(name, key) {
+    pendingLoadKey = key; pendingLoadName = name;
+    document.getElementById('lp-title').textContent = name + ' — Load Type';
+    document.getElementById('lp-rate').value = getRate(key, 'Full Load');
+    document.querySelectorAll('.lbtn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.lbtn')[0].classList.add('active');
+    document.getElementById('load-picker').style.display = 'block';
+    document.getElementById('unit-picker').style.display = 'none';
+}
+
+function setLoad(load) {
+    document.querySelectorAll('.lbtn').forEach(b => b.classList.remove('active'));
+    event.target.classList.add('active');
+    document.getElementById('lp-rate').value = getRate(pendingLoadKey, load);
+}
+
+function confirmLoad() {
+    const load = document.querySelector('.lbtn.active').textContent.trim();
+    const rate = +document.getElementById('lp-rate').value || 0;
+    currentMats.push({ name: pendingLoadName, type:'load', load, rate, qty:1, amount:rate });
+    document.getElementById('load-picker').style.display = 'none';
+    renderCurrentMats();
+}
+
+// ========== UNIT MATERIAL ==========
+function addUnitMat(name, key, unit) {
+    pendingUnitKey = key; pendingUnitName = name; pendingUnitUnit = unit;
+    const rateMap = { brick: ()=>+v('r_brick'), steel: ()=>+v('r_steel'), cement: ()=>+v('r_cement') };
+    document.getElementById('up-title').textContent = name;
+    document.getElementById('up-unit').textContent = unit;
+    document.getElementById('up-qty').value = 1;
+    document.getElementById('up-rate').value = rateMap[key]?.() || 0;
+    document.getElementById('up-amt').textContent = rateMap[key]?.() || 0;
+    document.getElementById('unit-picker').style.display = 'block';
+    document.getElementById('load-picker').style.display = 'none';
+    document.getElementById('up-qty').oninput = document.getElementById('up-rate').oninput = function() {
+        document.getElementById('up-amt').textContent = (+v('up-qty') * +v('up-rate')).toFixed(0);
+    };
+}
+
+function confirmUnit() {
+    const qty = +v('up-qty') || 1;
+    const rate = +v('up-rate') || 0;
+    const amount = qty * rate;
+    currentMats.push({ name: pendingUnitName, type:'unit', unit: pendingUnitUnit, qty, rate, amount });
+    document.getElementById('unit-picker').style.display = 'none';
+    renderCurrentMats();
+}
+
+// ========== CUSTOM MATERIAL ==========
+function addCustomMat() {
+    const name = v('custom-name').trim();
+    const rate = +v('custom-rate') || 0;
+    if (!name) { alert('Enter custom material name!'); return; }
+    currentMats.push({ name, type:'custom', qty:1, rate, amount:rate });
+    renderCurrentMats();
+}
+
+// ========== RENDER CURRENT MATS ==========
+function renderCurrentMats() {
+    const el = document.getElementById('sel-mats');
+    if (!currentMats.length) { el.innerHTML = '<span style="font-size:12px;color:#aaa;">No materials added yet</span>'; return; }
+    el.innerHTML = currentMats.map((m, i) => `
+        <span class="mat-tag">
+            ${m.name} ${m.load ? '('+m.load+')' : m.qty > 1 ? '×'+m.qty : ''} — ₹${m.amount}
+            <span class="rm" onclick="removeMat(${i})">✕</span>
+        </span>`).join('');
+}
+
+function removeMat(i) { currentMats.splice(i, 1); renderCurrentMats(); }
+
+// ========== ADD CUSTOMER ==========
+function addCustomer() {
+    const name = v('cust-name').trim();
+    if (!name) { alert('Enter customer name!'); return; }
+    if (!currentMats.length) { alert('Add at least one material!'); return; }
+
+    const total = currentMats.reduce((s, m) => s + m.amount, 0);
+    customers.push({ name, place: v('cust-place').trim(), mats: [...currentMats], total });
+
+    // Reset
+    document.getElementById('cust-name').value = '';
+    document.getElementById('cust-place').value = '';
+    currentMats = [];
+    renderCurrentMats();
+    renderCustomers();
+}
+
+// ========== RENDER CUSTOMERS ==========
+function renderCustomers() {
+    const el = document.getElementById('customers-list');
+    if (!customers.length) { el.innerHTML = ''; document.getElementById('summary-sec').style.display = 'none'; return; }
+
+    el.innerHTML = customers.map((c, ci) => `
+        <div class="customer-block">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+                <div>
+                    <div style="font-size:14px;font-weight:800;color:#1a3c5e;">${ci+1}. ${c.name}</div>
+                    ${c.place ? `<div style="font-size:12px;color:#888;">📍 ${c.place}</div>` : ''}
+                </div>
+                <div style="text-align:right;">
+                    <div style="font-size:16px;font-weight:800;color:#e67e22;">₹${c.total}</div>
+                    <button class="btn btn-sm btn-outline-danger" onclick="removeCust(${ci})" style="border-radius:6px;font-size:10px;padding:1px 6px;margin-top:2px;">✕</button>
+                </div>
+            </div>
+            <div>
+                ${c.mats.map(m => `
+                    <div style="font-size:12px;color:#555;padding:2px 0;">
+                        • ${m.name}${m.load?' ('+m.load+')':''}${m.qty>1?' × '+m.qty+' '+m.unit:''}
+                        <span style="font-weight:700;color:#e67e22;float:right;">₹${m.amount}</span>
+                    </div>`).join('')}
+            </div>
+        </div>`).join('');
+
+    const grand = customers.reduce((s, c) => s + c.total, 0);
+    document.getElementById('grand-total').textContent = '₹' + grand;
+    document.getElementById('summary-sec').style.display = 'block';
+}
+
+function removeCust(i) { customers.splice(i, 1); renderCustomers(); }
+
+// ========== PAY STATUS ==========
+let payStatus = 'full';
+function setPayStatus(status) {
+    payStatus = status;
+    ['full','partial','none'].forEach(s => {
+        document.getElementById('pay-'+s+'-btn').classList.toggle('active', s===status);
+    });
+    document.getElementById('paid-input-sec').style.display = status==='partial' ? 'block' : 'none';
+}
+
+// ========== GENERATE BILL ==========
+function generateBill() {
+    if (!customers.length) { alert('Add at least one customer!'); return; }
+    const grand = customers.reduce((s,c)=>s+c.total,0);
+    let paidAmt = 0;
+    if (payStatus === 'full') paidAmt = grand;
+    else if (payStatus === 'partial') paidAmt = parseFloat(document.getElementById('paid-amount').value)||0;
+    else paidAmt = 0;
+
+    fetch('/tractor/generate', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({
+            date: v('bill-date'),
+            customers: customers,
+            grand_total: grand,
+            paid_amount: paidAmt,
+            format: 'daily'
+        })
+    })
+    .then(r=>r.json())
+    .then(res=>{
+        if(res.success){
+            document.getElementById('preview-frame').srcdoc = res.html;
+            document.getElementById('preview-card').style.display = 'block';
+            document.getElementById('preview-card').scrollIntoView({behavior:'smooth'});
+        }
+    });
+}
+</script>
+{% endblock %}

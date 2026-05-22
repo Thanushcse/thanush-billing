@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Thanush Traders{% endblock %}
+{% block page_title %}📊 Dashboard{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="stat-card">
+            <div style="font-size:22px;margin-bottom:6px;">📅</div>
+            <div class="stat-value">₹{{ "%.0f"|format(today_total) }}</div>
+            <div class="stat-label">Today's Sales ({{ today_count }} bills)</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-card accent">
+            <div style="font-size:22px;margin-bottom:6px;">💰</div>
+            <div class="stat-value" style="color:#f0a500;">₹{{ "%.0f"|format(total_revenue) }}</div>
+            <div class="stat-label">Total Revenue</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-card success">
+            <div style="font-size:22px;margin-bottom:6px;">✅</div>
+            <div class="stat-value" style="color:#27ae60;">₹{{ "%.0f"|format(total_revenue - total_pending) }}</div>
+            <div class="stat-label">Total Collected</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-card danger">
+            <div style="font-size:22px;margin-bottom:6px;">⏳</div>
+            <div class="stat-value" style="color:#c0392b;">₹{{ "%.0f"|format(total_pending) }}</div>
+            <div class="stat-label">Pending Balance</div>
+        </div>
+    </div>
+</div>
+
+{% if low_stock %}
+<div class="alert-stock mb-4">
+    <i class="fas fa-exclamation-triangle me-2"></i><b>Low Stock Alert!</b> —
+    {% for p in low_stock %}
+    <span class="badge bg-warning text-dark ms-1">{{ p['name'] }}: {{ p['stock'] }} {{ p['unit'] }}</span>
+    {% endfor %}
+</div>
+{% endif %}
+
+<!-- WEBSITE ORDERS -->
+{% if website_orders %}
+<div class="form-card mb-4" style="border-left:4px solid #25D366;">
+    <div class="section-header" style="color:#1a3c5e;border-color:#25D366;">
+        🌐 Website Orders ({{ pending_web }}) — Action Required
+    </div>
+    {% for o in website_orders %}
+    {% set items_parsed = o['items_parsed'] if o['items_parsed'] is defined else [] %}
+    <div style="background:#f0fff4;border-radius:12px;padding:16px;margin-bottom:12px;border:1px solid #b7ebc8;">
+        <div class="row g-2 align-items-start">
+
+            <!-- ORDER INFO -->
+            <div class="col-md-3">
+                <div style="font-weight:700;color:#1a3c5e;font-size:13px;margin-bottom:6px;">
+                    {{ o['order_no'] }}
+                </div>
+                <div style="font-size:12px;line-height:2;">
+                    👤 <b>{{ o['customer_name'] }}</b><br>
+                    📞 {{ o['customer_phone'] }}<br>
+                    {% if o['customer_address'] %}📍 {{ o['customer_address'] }}<br>{% endif %}
+                    📅 {{ o['created_at'] }}
+                </div>
+                {% if o['notes'] %}
+                <div style="font-size:11px;margin-top:6px;background:#fffbf0;padding:6px 8px;border-radius:6px;border-left:2px solid #f0a500;color:#555;">
+                    📝 {{ o['notes'] }}
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- ITEMS — Clean display -->
+            <div class="col-md-5">
+                <div style="font-size:11px;font-weight:700;color:#555;margin-bottom:8px;text-transform:uppercase;letter-spacing:0.5px;">
+                    Ordered Items:
+                </div>
+                {% set ns = namespace(items=[]) %}
+                {% if o['items_list'] %}
+                    {% for item in o['items_list'] %}
+                    <div style="background:white;border-radius:8px;padding:8px 12px;margin-bottom:6px;border:1px solid #e0f0e8;display:flex;justify-content:space-between;align-items:center;">
+                        <div>
+                            <div style="font-size:12px;font-weight:700;color:#1a3c5e;">{{ item.name }}</div>
+                            <div style="font-size:11px;color:#888;">
+                                {{ item.unit }} × {{ item.qty }}
+                                {% if item.type == 'tmt' %} | ⚙️ TMT{% endif %}
+                            </div>
+                        </div>
+                        <div style="font-size:13px;font-weight:700;color:#27ae60;">
+                            {% if item.show_price %}₹{{ item.amount }}{% else %}TBD{% endif %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <div style="font-size:12px;color:#888;font-style:italic;">Items details loading...</div>
+                {% endif %}
+                <div style="font-size:15px;font-weight:800;color:#1a3c5e;margin-top:8px;padding-top:8px;border-top:1px solid #c3e6cb;">
+                    💰 Total: ₹{{ o['total'] }}
+                </div>
+            </div>
+
+            <!-- ACTIONS -->
+            <div class="col-md-4">
+                <div class="d-flex flex-column gap-2">
+                    <a href="{{ url_for('main.order_to_bill', oid=o['id']) }}"
+                       class="btn btn-primary"
+                       style="border-radius:8px;font-weight:600;font-size:13px;padding:10px;">
+                        <i class="fas fa-file-invoice me-2"></i>Generate Bill
+                    </a>
+                    <a href="https://wa.me/91{{ o['customer_phone'] }}?text={{ ('Hi ' + o['customer_name'] + '! Your order ' + o['order_no'] + ' received ✅. We will contact you soon. — Thanush Traders')|urlencode }}"
+                       target="_blank"
+                       style="background:#25D366;color:white;border-radius:8px;font-size:13px;padding:10px;font-weight:600;text-align:center;text-decoration:none;display:block;">
+                        <i class="fab fa-whatsapp me-2"></i>WhatsApp Customer
+                    </a>
+                    <form method="POST" action="{{ url_for('main.mark_order_done', oid=o['id']) }}">
+                        <button type="submit" class="btn btn-outline-secondary w-100"
+                                style="border-radius:8px;font-size:13px;"
+                                onclick="return confirm('Mark as completed?')">
+                            <i class="fas fa-check me-1"></i>Mark Done
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<div class="row g-3">
+    <div class="col-md-7">
+        <div class="table-card">
+            <div class="p-3 border-bottom" style="font-weight:700;color:#1a3c5e;font-size:14px;">
+                <i class="fas fa-chart-bar me-2"></i>Monthly Sales
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead><tr><th>Month</th><th>Bills</th><th>Total</th></tr></thead>
+                    <tbody>
+                    {% for m in monthly %}
+                    <tr>
+                        <td>{{ m['month'] }}</td>
+                        <td>-</td>
+                        <td><b>₹{{ "%.2f"|format(m['total']) }}</b></td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="3" class="text-center text-muted py-4">No data yet</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-5">
+        <div class="table-card">
+            <div class="p-3 border-bottom" style="font-weight:700;color:#1a3c5e;font-size:14px;">
+                <i class="fas fa-receipt me-2"></i>Recent Invoices
+            </div>
+            <div style="max-height:320px;overflow-y:auto;">
+                {% for inv in recent %}
+                <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom">
+                    <div>
+                        <div style="font-size:12px;font-weight:600;">{{ inv['invoice_no'] }}</div>
+                        <div style="font-size:11px;color:#888;">{{ inv['customer'] }}</div>
+                    </div>
+                    <div class="text-end">
+                        <div style="font-size:12px;font-weight:700;color:#1a3c5e;">₹{{ inv['total'] }}</div>
+                        <div style="font-size:10px;color:#aaa;">{{ inv['date'] }}</div>
+                    </div>
+                </div>
+                {% else %}
+                <div class="text-center text-muted py-4">No invoices yet</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mt-1">
+    <div class="col-12">
+        <div class="form-card">
+            <div class="section-header">⚡ Quick Actions</div>
+            <div class="d-flex gap-2 flex-wrap">
+                <a href="{{ url_for('billing.new_bill') }}" class="btn btn-primary">
+                    <i class="fas fa-file-invoice me-2"></i>New Bill
+                </a>
+                <a href="{{ url_for('tmt.tmt_bill') }}" class="btn btn-primary" style="background:#b8360a!important;border-color:#b8360a!important;">
+                    <i class="fas fa-industry me-2"></i>TMT Bill
+                </a>
+                <a href="{{ url_for('main.products') }}" class="btn btn-outline-primary" style="border-radius:8px!important;">
+                    <i class="fas fa-box me-2"></i>Products
+                </a>
+                <a href="{{ url_for('main.reports') }}" class="btn btn-outline-primary" style="border-radius:8px!important;">
+                    <i class="fas fa-chart-bar me-2"></i>Reports
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

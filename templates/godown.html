@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Godown Bill{% endblock %}
+{% block page_title %}📦 Godown Bill{% endblock %}
+
+{% block extra_css %}
+<style>
+#godown-preview { width:100%; height:700px; border:none; border-radius:10px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+<div class="col-lg-6">
+<div class="form-card">
+    <div class="section-header">📦 Godown Bill Details</div>
+
+    <div class="row g-3">
+        <div class="col-12">
+            <label class="form-label" style="font-size:12px;font-weight:600;">To (Destination) *</label>
+            <input type="text" class="form-control" id="g-to" placeholder="e.g. Ramco Godown, Chennai">
+        </div>
+        <div class="col-12">
+            <label class="form-label" style="font-size:12px;font-weight:600;">Content / Items</label>
+            <textarea class="form-control" id="g-content" rows="4"
+                placeholder="e.g. TMT Bars 10mm x 50 pcs, Cement 25kg x 20 bags..."></textarea>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" style="font-size:12px;font-weight:600;">Driver Name</label>
+            <input type="text" class="form-control" id="g-driver" placeholder="Driver name">
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" style="font-size:12px;font-weight:600;">Vehicle No</label>
+            <input type="text" class="form-control" id="g-vehicle" placeholder="e.g. TN 51 AB 1234">
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" style="font-size:12px;font-weight:600;">Date</label>
+            <input type="date" class="form-control" id="g-date">
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" style="font-size:12px;font-weight:600;">Challan No</label>
+            <input type="text" class="form-control" id="g-no" placeholder="Auto generated" readonly
+                style="background:#f4f7fb;">
+        </div>
+    </div>
+
+    <button class="btn btn-primary w-100 mt-3" onclick="generateGodown()"
+        style="padding:12px;font-size:15px;">
+        <i class="fas fa-file-invoice me-2"></i>Generate Godown Bill
+    </button>
+</div>
+</div>
+
+<!-- PREVIEW -->
+<div class="col-lg-6">
+    <div class="form-card" id="preview-card" style="display:none;">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div class="section-header mb-0">👁️ Preview</div>
+            <div class="d-flex gap-2">
+                <button class="btn btn-sm btn-primary" onclick="printGodown()">
+                    <i class="fas fa-print me-1"></i>Print
+                </button>
+            </div>
+        </div>
+        <iframe id="godown-preview"></iframe>
+    </div>
+</div>
+</div>
+
+<script>
+// Auto set today's date and challan no
+window.onload = function() {
+    var today = new Date().toISOString().split('T')[0];
+    document.getElementById('g-date').value = today;
+    var ts = new Date().getTime();
+    document.getElementById('g-no').value = 'GDN-' + ts.toString().slice(-8);
+};
+
+function generateGodown() {
+    var to = document.getElementById('g-to').value.trim();
+    if (!to) { alert('Please enter destination!'); return; }
+
+    var data = {
+        to: to,
+        content: document.getElementById('g-content').value,
+        driver: document.getElementById('g-driver').value,
+        vehicle: document.getElementById('g-vehicle').value,
+        date: document.getElementById('g-date').value,
+        challan_no: document.getElementById('g-no').value
+    };
+
+    fetch('/godown/generate', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(data)
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(res) {
+        if (res.success) {
+            document.getElementById('godown-preview').srcdoc = res.html;
+            document.getElementById('preview-card').style.display = 'block';
+            alert('✅ Godown Bill Generated: ' + res.challan_no);
+        }
+    });
+}
+
+function printGodown() {
+    document.getElementById('godown-preview').contentWindow.print();
+}
+</script>
+{% endblock %}
