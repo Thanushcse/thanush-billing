@@ -49,6 +49,12 @@ def inject_low_stock():
     except:
         return {"low_stock_count": 0}
 
+@app.route('/static/sw.js')
+def sw():
+    return app.send_static_file('sw.js'), 200, {
+        'Content-Type': 'application/javascript'
+    }    
+
 # ===================== INIT =====================
 if __name__ == "__main__":
     create_tables()
